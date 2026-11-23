@@ -52,39 +52,39 @@ export default function RegisterPage() {
         {/* Left Side: Editorial Brand Panel */}
         <section className="auth-brand-panel">
           <div className="auth-brand-top">
-            <span className="auth-edition-badge">ATELIER · ED. 2026</span>
-            <span className="auth-brand-code">ARCHIVE // REG-02</span>
+            <span className="auth-edition-badge">OPEN STUDIO · OPSIONAL</span>
+            <span className="auth-brand-code">CLOUD SYNC // REG-02</span>
           </div>
 
           <div className="auth-brand-center">
             <h2 className="auth-brand-quote">
-              “Bergabunglah dengan studio kreatif kustomisasi streetwear digital berakurasi cetak tinggi.”
+              “Mendesain, mencari referensi, dan ekspor file 300 DPI gratis tanpa daftar. Buat akun hanya jika ingin menyimpan proyek di cloud.”
             </h2>
             <div className="auth-feature-list">
               <div className="auth-feature-row">
                 <Sparkles size={14} />
-                <span>Simpan proyek desain multi-sisi (Depan, Belakang, Lengan)</span>
+                <span>Simpan proyek multi-sisi ke cloud lintas perangkat</span>
               </div>
               <div className="auth-feature-row">
                 <ShieldCheck size={14} />
-                <span>Rekomendasi penempatan AI & export 300 DPI siap pakai</span>
+                <span>Aktifkan Analisis AI Gemini untuk proporsi &amp; kontras</span>
               </div>
             </div>
           </div>
 
           <div className="auth-brand-bottom">
             <span>DIGITAL SABLON STUDIO</span>
-            <span>JAKARTA · INDONESIA</span>
+            <span>OPEN ACCESS FOR CREATORS</span>
           </div>
         </section>
 
         {/* Right Side: Form Panel */}
         <section className="auth-form-panel">
           <div className="auth-form-wrapper">
-            <span className="eyebrow">CREATE AN ATELIER ACCOUNT</span>
+            <span className="eyebrow">OPSIONAL · BUAT AKUN CLOUD</span>
             <h1 className="auth-title">Daftar Akun Baru</h1>
             <p className="auth-subtitle">
-              Lengkapi data singkat untuk mulai menyimpan seluruh karya desainmu.
+              Akun bersifat opsional untuk penyimpanan cloud. Kamu bisa langsung membuka studio tanpa mendaftar.
             </p>
 
             <form className="auth-form-clean" onSubmit={handleSubmit}>
@@ -174,10 +174,19 @@ export default function RegisterPage() {
                 className="btn-auth-submit"
                 disabled={isSubmitting || loading}
               >
-                <span>{isSubmitting ? 'Membuat Akun...' : 'Daftar Sekarang'}</span>
+                <span>{isSubmitting ? 'Membuat Akun...' : 'Daftar Akun Cloud'}</span>
                 <ArrowUpRight size={15} />
               </button>
             </form>
+
+            <div className="auth-guest-divider">
+              <span>atau langsung berkarya</span>
+            </div>
+
+            <Link to="/configurator/1" className="btn-auth-guest">
+              <span>Langsung Buka Studio 3D Tanpa Daftar</span>
+              <ArrowUpRight size={15} />
+            </Link>
 
             <div className="auth-footer-nav">
               <p>

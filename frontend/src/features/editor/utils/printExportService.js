@@ -1,5 +1,6 @@
 import api from '../../../services/api'
 import { addPngDpiMetadata } from './pngDpiMetadata'
+import { computeUniformExportPlacement } from './placementUtils'
 
 export async function exportCanvasDesignToPng(canvas, printAreaRect, options = {}) {
   if (!canvas) {
@@ -62,7 +63,14 @@ export async function exportCanvasDesignToPng(canvas, printAreaRect, options = {
     })
     canvas.requestRenderAll()
 
-    const multiplier = pixelWidth / width
+    const { multiplier, drawWidth, drawHeight, offsetX, offsetY } =
+      computeUniformExportPlacement({
+        sourceWidth: width,
+        sourceHeight: height,
+        targetWidth: pixelWidth,
+        targetHeight: pixelHeight,
+      })
+
     const croppedDataUrl = canvas.toDataURL({
       format: 'png',
       left,
@@ -87,7 +95,7 @@ export async function exportCanvasDesignToPng(canvas, printAreaRect, options = {
     }
 
     context.clearRect(0, 0, pixelWidth, pixelHeight)
-    context.drawImage(sourceImage, 0, 0, pixelWidth, pixelHeight)
+    context.drawImage(sourceImage, offsetX, offsetY, drawWidth, drawHeight)
 
     const renderedBlob = await new Promise((resolve, reject) => {
       outputCanvas.toBlob((blob) => {

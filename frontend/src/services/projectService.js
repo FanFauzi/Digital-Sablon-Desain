@@ -2,6 +2,7 @@ import api from './api'
 import {
   deleteLocalProject,
   getSavedProjects,
+  saveLocalProject,
 } from './projectStorage'
 
 function normalizeCloudProject(project) {
@@ -32,19 +33,25 @@ function normalizeLocalProject(project) {
   }
 }
 
-export async function getEditorProjects(shirtId) {
+export async function getEditorProjects(shirtId, { isAuthenticated = false } = {}) {
+  if (!isAuthenticated) {
+    const localProjects = await getSavedProjects(shirtId).catch(() => [])
+    return localProjects.map(normalizeLocalProject)
+  }
+
   const [localResult, cloudResult] = await Promise.allSettled([
     getSavedProjects(shirtId),
     api.get('/projects'),
   ])
 
-  if (cloudResult.status === 'rejected') {
-    throw cloudResult.reason
-  }
-
   const localProjects = localResult.status === 'fulfilled'
     ? localResult.value.map(normalizeLocalProject)
     : []
+
+  if (cloudResult.status === 'rejected') {
+    if (localProjects.length > 0) return localProjects
+    throw cloudResult.reason
+  }
 
   const cloudProjects = (cloudResult.value.data.data || [])
     .filter((project) => String(project.canvas_config?.shirt_id) === String(shirtId))
@@ -69,7 +76,32 @@ function extractProjectApiError(error, fallbackMessage) {
   return error.response?.data?.message || error.message || fallbackMessage
 }
 
-export async function saveEditorProject(activeProjectId, payload) {
+export async function saveEditorProject(
+  activeProjectId,
+  payload,
+  { isAuthenticated = false } = {}
+) {
+  if (!isAuthenticated) {
+    const existingLocalId = activeProjectId?.startsWith('local:')
+      ? activeProjectId.slice('local:'.length)
+      : undefined
+    const config = payload.canvas_config || {}
+
+    const saved = await saveLocalProject({
+      id: existingLocalId,
+      name: payload.name,
+      shirtId: String(config.shirt_id ?? ''),
+      shirtName: config.shirt_name || 'Produk',
+      selectedColor: config.selected_color || '#ffffff',
+      selectedSize: config.selected_size || 'M',
+      selectedSide: config.selected_side || 'front',
+      canvasConfig: config,
+      canvasState: payload.editor_state,
+    })
+
+    return normalizeLocalProject(saved)
+  }
+
   let response
 
   try {

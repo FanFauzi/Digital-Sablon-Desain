@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { getShirts } from '../services/shirtService'
 import ProductCard from '../components/ProductCard'
-import { Search, RefreshCw, AlertCircle } from 'lucide-react'
+import { Search, RefreshCw, AlertCircle, ArrowUpRight } from 'lucide-react'
+import { FALLBACK_SHIRTS, PRINT_REFERENCE_GUIDES } from '../data/studioReferences'
 
 // Hide the legacy oversized T-Shirt even if an older database record is still active.
 const isOversizedTShirt = (product) => {
@@ -22,33 +24,6 @@ const filterCatalogProducts = (items) =>
     (product) => !isOversizedTShirt(product)
   )
 
-// Fallback catalog aligned with database seeders so preview works even if API is starting
-const FALLBACK_PRODUCTS = [
-  {
-    id: 1,
-    name: 'Basic T-Shirt',
-    type: 'tshirt',
-    description: 'Kaos regular fit berbahan cotton combed 24s untuk kustomisasi sablon dada, punggung, dan lengan.',
-    variants: [
-      { color_name: 'White', color_hex: '#FFFFFF', size: 'M' },
-      { color_name: 'Black', color_hex: '#141413', size: 'M' },
-      { color_name: 'Olive', color_hex: '#777B68', size: 'M' },
-      { color_name: 'Clay', color_hex: '#B58D7B', size: 'M' },
-    ],
-  },
-  {
-    id: 3,
-    name: 'Classic Hoodie',
-    type: 'hoodie',
-    description: 'Hoodie fleece 380 GSM dengan tudung ganda, saku kanguru, dan area cetak punggung penuh.',
-    variants: [
-      { color_name: 'Black', color_hex: '#141413', size: 'M' },
-      { color_name: 'Heather Grey', color_hex: '#808080', size: 'M' },
-      { color_name: 'Deep Navy', color_hex: '#1A365D', size: 'M' },
-    ],
-  },
-]
-
 export default function CatalogPage() {
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -62,14 +37,14 @@ export default function CatalogPage() {
         if (!isMountedCheck()) return
         const filtered = Array.isArray(data) && data.length > 0
           ? filterCatalogProducts(data)
-          : FALLBACK_PRODUCTS
+          : FALLBACK_SHIRTS
         setProducts(filtered)
       })
       .catch((err) => {
         if (!isMountedCheck()) return
-        console.warn('API error, loading fallback atelier catalog:', err)
-        setProducts(FALLBACK_PRODUCTS)
-        setError('Koneksi ke backend server belum aktif. Menampilkan koleksi offline atelier.')
+        console.warn('API error, loading built-in studio silhouettes:', err)
+        setProducts(FALLBACK_SHIRTS)
+        setError('Menampilkan siluet bawaan studio secara lokal (seluruh fitur desain & ekspor tetap aktif).')
       })
       .finally(() => {
         if (isMountedCheck()) setLoading(false)
@@ -119,22 +94,22 @@ export default function CatalogPage() {
       {/* Editorial Header */}
       <section className="catalog-header-editorial">
         <div className="catalog-title-col">
-          <span className="eyebrow">DROP 01 // ARCHIVE COLLECTION</span>
-          <h1 className="catalog-title">Katalog Siluet Pakaian</h1>
+          <span className="eyebrow">OPEN WORKSPACE // SILUET &amp; REFERENSI SABLON</span>
+          <h1 className="catalog-title">Siluet Pakaian &amp; Referensi Cetak</h1>
           <p className="catalog-description">
-            Pilih siluet pakaian streetwear pilihanmu. Setiap produk telah terkalibrasi secara presisi
-            dengan model 3D dan siap dikustomisasi di studio kanvas.
+            Terbuka untuk semua pengguna tanpa perlu login. Pilih siluet pakaian 3D atau gunakan
+            referensi tata letak sablon di bawah ini untuk membuat file 300 DPI siap cetak sendiri.
           </p>
         </div>
 
         <div className="catalog-meta-stats">
           <div className="stat-card">
             <span className="stat-num">{products.length}</span>
-            <span className="stat-label">Model Siluet Tersedia</span>
+            <span className="stat-label">Siluet 3D Bebas Pakai</span>
           </div>
           <div className="stat-card">
             <span className="stat-num">300</span>
-            <span className="stat-label">DPI Standar Cetak</span>
+            <span className="stat-label">DPI Siap Cetak Mandiri</span>
           </div>
         </div>
       </section>
@@ -229,6 +204,47 @@ export default function CatalogPage() {
           ))}
         </div>
       )}
+
+      {/* Self-Print Layout Reference Library */}
+      <section className="catalog-reference-section" aria-label="Referensi tata letak sablon">
+        <div className="catalog-reference-header">
+          <div>
+            <span className="eyebrow">REFERENSI TATA LETAK &amp; UKURAN CETAK</span>
+            <h2>Panduan Cepat Sebelum Cetak Sendiri</h2>
+          </div>
+          <p>
+            Klik referensi mana saja untuk langsung membuka studio 3D pada sisi cetak dan warna rekomendasi.
+          </p>
+        </div>
+
+        <div className="reference-grid">
+          {PRINT_REFERENCE_GUIDES.map((ref) => (
+            <article key={ref.id} className="reference-card">
+              <div className="reference-card-top">
+                <span className="reference-tag">{ref.tag}</span>
+                <span
+                  className="reference-color-chip"
+                  style={{ backgroundColor: ref.suggestedColor }}
+                  title={`Rekomendasi warna dasar ${ref.suggestedColor}`}
+                />
+              </div>
+              <h3 className="reference-title">{ref.title}</h3>
+              <p className="reference-tip">{ref.tip}</p>
+              <div className="reference-specs">
+                <span>Ukuran: <strong>{ref.dimensions}</strong></span>
+                <span>Teknik: <strong>{ref.printMethod}</strong></span>
+              </div>
+              <Link
+                to={`/configurator/${ref.garmentId}?side=${ref.side}&color=${encodeURIComponent(ref.suggestedColor)}`}
+                className="reference-try-btn"
+              >
+                <span>Buka Referensi di Studio</span>
+                <ArrowUpRight size={14} />
+              </Link>
+            </article>
+          ))}
+        </div>
+      </section>
     </main>
   )
 }

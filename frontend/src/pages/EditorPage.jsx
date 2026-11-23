@@ -1,9 +1,11 @@
 import { useRef, useEffect, useState, useCallback } from 'react'
-import { useParams } from 'react-router-dom'
-import { Save, FolderPlus, Download, FolderOpen, Trash2 } from 'lucide-react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Save, FolderPlus, Download, FolderOpen, Trash2, Sparkles } from 'lucide-react'
 
+import { useAuth } from '../contexts/authContext'
 import useDesignEditor from '../features/editor/hooks/useDesignEditor'
 import { EDITOR_CONFIG } from '../features/editor/utils/editorConfig'
+import { getFallbackShirtById } from '../data/studioReferences'
 import { getCloudProjectId } from '../utils/projectIds'
 import { getShirtById } from '../services/shirtService'
 import {
@@ -19,7 +21,11 @@ import LayerPanel from '../features/editor/components/LayerPanel'
 import AIAnalysisPanel from '../features/editor/components/AIAnalysisPanel'
 import ShirtScene from '../features/configurator/components-3d/ShirtScene'
 import Sidebar from '../features/configurator/components/Sidebar'
-import { useConfiguratorStore } from '../features/configurator/store/configuratorStore'
+import {
+  FABRIC_TEXTURES,
+  useConfiguratorStore,
+} from '../features/configurator/store/configuratorStore'
+import { exportGarmentPlacementSheet } from '../features/configurator/services/exportService'
 
 const SIDE_LABELS = {
   front: 'FRONT (DEPAN)',
@@ -30,6 +36,10 @@ const SIDE_LABELS = {
 
 export default function EditorPage() {
   const { shirtId } = useParams()
+  const [searchParams] = useSearchParams()
+  const { isAuthenticated } = useAuth()
+  const requestedSideParam = searchParams.get('side')
+  const requestedColorParam = searchParams.get('color')
 
   const canvasElement = useRef(null)
   const viewportRef = useRef(null)
@@ -70,6 +80,55 @@ export default function EditorPage() {
   useEffect(() => {
     let isMounted = true
 
+    const applyLoadedShirt = async (data, offlineNotice = '') => {
+      const validSides = ['front', 'back', 'left_sleeve', 'right_sleeve']
+      const initialSide = validSides.includes(requestedSideParam)
+        ? requestedSideParam
+        : 'front'
+      const initialPrintArea =
+        data.print_areas?.find((area) => area.view_side === initialSide) ||
+        data.print_areas?.find((area) => area.view_side === 'front')
+
+      await resetSideDesigns(initialPrintArea)
+      if (!isMounted) return
+
+      if (initialSide !== 'front') {
+        await editor.switchDesignSide(initialSide, initialPrintArea).catch(() => {})
+      }
+      if (!isMounted) return
+
+      setShirt(data)
+      setSelectedSide(initialSide)
+      setCameraView(initialSide)
+      setActiveProjectId(null)
+      setProjectName('Desain Saya')
+      setShirtError(offlineNotice)
+
+      const lowerName = String(data.name || '').toLowerCase()
+      if (data.type === 'hoodie' || lowerName.includes('hoodie')) {
+        setGarmentStyle('hoodie')
+      } else {
+        setGarmentStyle('regular')
+      }
+
+      const firstVariant =
+        data.variants?.find((variant) => variant.size === 'M') ||
+        data.variants?.[0]
+
+      const validColorParam =
+        requestedColorParam && /^#[0-9A-Fa-f]{6}$/.test(requestedColorParam)
+          ? requestedColorParam.toUpperCase()
+          : null
+
+      if (validColorParam) {
+        setSelectedColor(validColorParam)
+        setSelectedSize(firstVariant?.size || 'M')
+      } else if (firstVariant) {
+        setSelectedColor(firstVariant.color_hex)
+        setSelectedSize(firstVariant.size)
+      }
+    }
+
     const loadShirt = async () => {
       setShirtLoading(true)
       setShirtError('')
@@ -77,39 +136,13 @@ export default function EditorPage() {
       try {
         const data = await getShirtById(shirtId)
         if (!isMounted) return
-
-        const frontPrintArea = data.print_areas?.find(
-          (area) => area.view_side === 'front'
-        )
-        await resetSideDesigns(frontPrintArea)
-        if (!isMounted) return
-
-        setShirt(data)
-        setSelectedSide('front')
-        setCameraView('front')
-        setActiveProjectId(null)
-        setProjectName('Desain Saya')
-
-        const lowerName = String(data.name || '').toLowerCase()
-        if (data.type === 'hoodie' || lowerName.includes('hoodie')) {
-          setGarmentStyle('hoodie')
-        } else {
-          setGarmentStyle('regular')
-        }
-
-        const firstVariant =
-          data.variants?.find((variant) => variant.size === 'M') ||
-          data.variants?.[0]
-
-        if (firstVariant) {
-          setSelectedColor(firstVariant.color_hex)
-          setSelectedSize(firstVariant.size)
-        }
+        await applyLoadedShirt(data)
       } catch (error) {
-        console.error(error)
+        console.warn('Backend produk tidak aktif, memakai siluet studio bawaan:', error)
         if (isMounted) {
-          setShirtError(
-            'Detail produk gagal dimuat. Pastikan server Laravel aktif.'
+          await applyLoadedShirt(
+            getFallbackShirtById(shirtId),
+            'Mode studio offline aktif — seluruh alat desain 2D/3D dan ekspor PNG 300 DPI tetap siap digunakan.'
           )
         }
       } finally {
@@ -122,20 +155,21 @@ export default function EditorPage() {
     return () => {
       isMounted = false
     }
-  }, [shirtId, resetSideDesigns, setCameraView, setGarmentStyle])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shirtId, requestedSideParam, requestedColorParam, resetSideDesigns, setCameraView, setGarmentStyle])
 
   useEffect(() => {
     let isMounted = true
 
-    getEditorProjects(shirtId)
+    getEditorProjects(shirtId, { isAuthenticated })
       .then((projects) => {
         if (isMounted) setSavedProjects(projects)
       })
       .catch((error) => {
         console.error(error)
-        if (isMounted) {
+        if (isMounted && isAuthenticated) {
           setProjectMessage(
-            'Daftar proyek gagal dimuat. Periksa koneksi server dan sesi akun.'
+            'Daftar proyek cloud gagal dimuat. Proyek lokal tetap tersedia di browser.'
           )
           setProjectMessageType('error')
         }
@@ -144,7 +178,7 @@ export default function EditorPage() {
     return () => {
       isMounted = false
     }
-  }, [shirtId])
+  }, [shirtId, isAuthenticated])
 
   useEffect(() => {
     const viewport = viewportRef.current
@@ -223,26 +257,35 @@ export default function EditorPage() {
     setProjectMessage('')
 
     try {
-      const canvasState = await editor.serializeCanvas()
-      const saved = await saveEditorProject(activeProjectId, {
-        name: projectName.trim() || `Desain ${shirt.name}`,
-        shirt_variant_id: selectedVariant?.id || null,
-        canvas_config: {
-          shirt_id: Number(shirtId),
-          shirt_name: shirt.name,
-          selected_color: selectedColor,
-          selected_size: selectedSize,
-          selected_side: selectedSide,
-          garment_style: garmentStyle,
-          material_effects: materialEffects,
+      const storageMode = isAuthenticated ? 'cloud' : 'local'
+      const canvasState = await editor.serializeCanvas({ storageMode })
+      const saved = await saveEditorProject(
+        activeProjectId,
+        {
+          name: projectName.trim() || `Desain ${shirt.name}`,
+          shirt_variant_id: selectedVariant?.id || null,
+          canvas_config: {
+            shirt_id: Number(shirtId),
+            shirt_name: shirt.name,
+            selected_color: selectedColor,
+            selected_size: selectedSize,
+            selected_side: selectedSide,
+            garment_style: garmentStyle,
+            material_effects: materialEffects,
+          },
+          editor_state: canvasState,
         },
-        editor_state: canvasState,
-      })
+        { isAuthenticated }
+      )
 
       setActiveProjectId(saved.id)
       setProjectName(saved.name)
-      setSavedProjects(await getEditorProjects(shirtId))
-      setProjectMessage('Proyek 3D berhasil disimpan ke akun.')
+      setSavedProjects(await getEditorProjects(shirtId, { isAuthenticated }))
+      setProjectMessage(
+        isAuthenticated
+          ? 'Proyek 3D berhasil disimpan ke akun cloud.'
+          : 'Proyek berhasil disimpan lokal di browser ini (tanpa akun).'
+      )
       setProjectMessageType('success')
     } catch (error) {
       console.error(error)
@@ -291,7 +334,7 @@ export default function EditorPage() {
 
     try {
       await deleteEditorProject(project)
-      setSavedProjects(await getEditorProjects(shirtId))
+      setSavedProjects(await getEditorProjects(shirtId, { isAuthenticated }))
 
       if (activeProjectId === project.id) {
         setActiveProjectId(null)
@@ -390,6 +433,59 @@ export default function EditorPage() {
 
   const activeCloudProjectId = getCloudProjectId(activeProjectId)
 
+  const handleExportPlacementSheet = useCallback(async () => {
+    if (workspaceMode === '2d') {
+      const msg = 'Beralih ke mode Split atau 3D terlebih dahulu untuk mengekspor letak desain pada kaos.'
+      setProjectMessage(msg)
+      setProjectMessageType('error')
+      throw new Error(msg)
+    }
+
+    const ctx = sceneContextRef.current
+    if (!ctx?.gl || !ctx?.scene || !ctx?.camera) {
+      const msg = 'Tampilan kaos 3D sedang dimuat. Tunggu sebentar lalu coba lagi.'
+      setProjectMessage(msg)
+      setProjectMessageType('error')
+      throw new Error(msg)
+    }
+
+    const fabricLabel =
+      FABRIC_TEXTURES.find((f) => f.id === materialEffects?.fabricType)?.name ||
+      'Cotton Combed 30s'
+
+    const result = await exportGarmentPlacementSheet({
+      gl: ctx.gl,
+      scene: ctx.scene,
+      camera: ctx.camera,
+      shirtName: shirt?.name || 'Basic T-Shirt',
+      projectName: projectName.trim() || shirt?.name || 'Desain Saya',
+      selectedColor,
+      selectedSize,
+      fabricLabel,
+      materialEffects,
+      printAreas: shirt?.print_areas || [],
+      sidePreviews: editor.sidePreviews,
+      activeSide: selectedSide,
+      designPreview: editor.designPreview,
+    })
+
+    setProjectMessage(
+      `Lembar letak desain kaos (4 sisi · ${result.designedCount} sisi berdesain) berhasil diunduh: ${result.fileName}`
+    )
+    setProjectMessageType('success')
+    return result
+  }, [
+    editor.designPreview,
+    editor.sidePreviews,
+    materialEffects,
+    projectName,
+    selectedColor,
+    selectedSide,
+    selectedSize,
+    shirt,
+    workspaceMode,
+  ])
+
   return (
     <main className="editor-page studio-3d-page">
       {/* Top Studio Bar */}
@@ -444,10 +540,24 @@ export default function EditorPage() {
             className="studio-btn-primary"
             onClick={handleSaveProject}
             disabled={projectBusy || isSwitchingSide}
-            title="Simpan proyek desain ini"
+            title={
+              isAuthenticated
+                ? 'Simpan proyek desain ini ke cloud'
+                : 'Simpan proyek desain ini secara lokal di browser'
+            }
           >
             <Save size={13} />
-            <span>{projectBusy ? 'Menyimpan...' : activeProjectId ? 'Simpan' : 'Simpan Proyek'}</span>
+            <span>
+              {projectBusy
+                ? 'Menyimpan...'
+                : isAuthenticated
+                  ? activeProjectId
+                    ? 'Simpan Cloud'
+                    : 'Simpan ke Cloud'
+                  : activeProjectId
+                    ? 'Perbarui Lokal'
+                    : 'Simpan di Browser'}
+            </span>
           </button>
           <button
             type="button"
@@ -471,9 +581,27 @@ export default function EditorPage() {
         </div>
       </header>
 
+      {/* Open Studio Banner for Guest Users */}
+      {!isAuthenticated && (
+        <div className="studio-open-banner" role="note">
+          <div className="studio-open-banner-text">
+            <Sparkles size={14} />
+            <span>
+              <strong>Studio Terbuka (Bebas Pakai):</strong> Semua alat desain, referensi 3D,
+              simpan lokal browser, dan ekspor file cetak <strong>300 DPI</strong> aktif tanpa login.
+            </span>
+          </div>
+          <Link to="/login" className="studio-open-banner-link">
+            Masuk Opsional (Cloud Sync &amp; AI) →
+          </Link>
+        </div>
+      )}
+
       {/* Quick Action Bar */}
       <EditorToolbar
         editor={editor}
+        isAuthenticated={isAuthenticated}
+        onExportPlacementSheet={handleExportPlacementSheet}
         exportOptions={{
           shirtName: shirt?.name,
           shirtType: shirt?.type || garmentStyle,
@@ -506,7 +634,7 @@ export default function EditorPage() {
 
       {/* Main 3-Column Studio Layout (Sidebar | 3D + 2D Workspace | Properties & AI) */}
       <div className="studio-3d-workspace">
-        {/* A. Left Sidebar Navigation (7 Menu PRD) */}
+        {/* A. Left Sidebar Navigation */}
         <Sidebar
           editor={editor}
           shirt={shirt}
@@ -518,9 +646,11 @@ export default function EditorPage() {
           printArea={printArea}
           isSwitchingSide={isSwitchingSide}
           activeProjectId={activeCloudProjectId}
+          isAuthenticated={isAuthenticated}
           onColorChange={handleColorChange}
           onSizeChange={setSelectedSize}
           onSideChange={handleSideChange}
+          onExportPlacementSheet={handleExportPlacementSheet}
           sceneContextRef={sceneContextRef}
         />
 
@@ -606,6 +736,7 @@ export default function EditorPage() {
           <LayerPanel editor={editor} />
           <AIAnalysisPanel
             editor={editor}
+            isAuthenticated={isAuthenticated}
             productContext={{
               projectId: activeCloudProjectId,
               shirtType: shirt?.type || garmentStyle,

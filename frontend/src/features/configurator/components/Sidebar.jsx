@@ -38,9 +38,11 @@ export default function Sidebar({
   printArea,
   isSwitchingSide,
   activeProjectId,
+  isAuthenticated = false,
   onColorChange,
   onSizeChange,
   onSideChange,
+  onExportPlacementSheet,
   sceneContextRef,
 }) {
   const activeTab = useConfiguratorStore((s) => s.activeTab)
@@ -397,6 +399,12 @@ export default function Sidebar({
                 className="sidebar-ai-btn full-width"
                 disabled={isSwitchingSide || editor.isAnalyzing}
                 onClick={() => {
+                  if (!isAuthenticated) {
+                    alert(
+                      'Analisis AI Gemini memerlukan akun (opsional). Kamu tetap bebas menggunakan 8 Preset Posisi Sablon di atas secara langsung tanpa login.'
+                    )
+                    return
+                  }
                   editor
                     .analyzeSelectedImage({
                       shirtType: shirt?.type || garmentStyle,
@@ -409,7 +417,11 @@ export default function Sidebar({
                     })
                 }}
               >
-                {editor.isAnalyzing ? '✦ Menganalisis Desain...' : '✦ Analisis Rekomendasi AI'}
+                {editor.isAnalyzing
+                  ? '✦ Menganalisis Desain...'
+                  : isAuthenticated
+                    ? '✦ Analisis Rekomendasi AI'
+                    : '✦ Analisis AI (Opsional · Masuk)'}
               </button>
             </div>
           </div>
@@ -702,8 +714,40 @@ export default function Sidebar({
           <div className="sidebar-section">
             <div className="sidebar-section-header">
               <span className="eyebrow">STEP 5 · EXPORT & PRODUCTION</span>
-              <h3>Unduh Mockup & File Cetak</h3>
+              <h3>Unduh Mockup &amp; File Cetak</h3>
             </div>
+
+            {typeof onExportPlacementSheet === 'function' && (
+              <div className="sidebar-block">
+                <label className="sidebar-label">Panduan Letak Desain pada Kaos (4 Sisi)</label>
+                <p className="sidebar-hint">
+                  Unduh gambar kaos yang sudah dikustomisasi (Depan, Belakang, Lengan Kiri &amp; Kanan)
+                  lengkap dengan warna kain, ukuran, dan spesifikasi area cetak untuk panduan sablon mandiri.
+                </p>
+                <button
+                  type="button"
+                  className="sidebar-ai-btn full-width"
+                  disabled={exportConfig.isExporting || workspaceMode === '2d' || isSwitchingSide}
+                  onClick={async () => {
+                    updateExportConfig({ isExporting: true })
+                    setExportStatus('Menyiapkan lembar letak desain kaos 4 sisi...')
+                    try {
+                      const res = await onExportPlacementSheet()
+                      setExportStatus(
+                        `Berhasil mengunduh ${res.fileName} (${res.width}×${res.height}px · ${res.designedCount}/4 sisi berdesain)`
+                      )
+                    } catch (error) {
+                      setExportStatus('')
+                      alert(error.message || 'Gagal mengekspor lembar letak desain kaos.')
+                    } finally {
+                      updateExportConfig({ isExporting: false })
+                    }
+                  }}
+                >
+                  👕 Export Letak Desain Kaos (4 Sisi PNG)
+                </button>
+              </div>
+            )}
 
             <div className="sidebar-block">
               <label className="sidebar-label">Resolusi Mockup 3D</label>
@@ -775,7 +819,17 @@ export default function Sidebar({
             </div>
 
             <div className="sidebar-block">
-              <label className="sidebar-label">File Produksi Sablon 2D (300 DPI)</label>
+              <label className="sidebar-label">File Produksi Cetak Mandiri (300 DPI)</label>
+              {printArea && (
+                <div className="self-print-checklist">
+                  <strong>Spesifikasi Siap Bawa ke Percetakan:</strong>
+                  <ul>
+                    <li>Ukuran fisik: {printArea.physical_width_cm} × {printArea.physical_height_cm} cm</li>
+                    <li>Format: PNG Latar Transparan · {printArea.dpi || 300} DPI (pHYs)</li>
+                    <li>Cocok untuk: DTF, DTG, Plastisol, &amp; Polyflex</li>
+                  </ul>
+                </div>
+              )}
               <button
                 type="button"
                 className="sidebar-ai-btn full-width"
@@ -789,7 +843,7 @@ export default function Sidebar({
                       projectId: activeProjectId,
                     })
                     alert(
-                      `File Siap Cetak Diunduh:\n${result.fileName}\n` +
+                      `File Siap Cetak Mandiri Diunduh:\n${result.fileName}\n` +
                         `${result.pixelWidth} × ${result.pixelHeight} px (${result.physicalWidthCm} × ${result.physicalHeightCm} cm @ ${result.dpi} DPI)`
                     )
                   } catch (error) {
@@ -797,7 +851,7 @@ export default function Sidebar({
                   }
                 }}
               >
-                ⬇ Export File Cetak 2D ({selectedSide.toUpperCase()} · {printArea?.dpi || 300} DPI)
+                ⬇ Unduh PNG Siap Cetak ({selectedSide.toUpperCase()} · {printArea?.dpi || 300} DPI)
               </button>
             </div>
           </div>

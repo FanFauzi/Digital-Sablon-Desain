@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Sparkles, Check, AlertTriangle, RefreshCw } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Sparkles, Check, AlertTriangle, RefreshCw, Compass } from 'lucide-react'
+import { PRINT_PLACEMENT_PRESETS } from '../../configurator/store/configuratorStore'
 
 function parseHexToRgb(hex) {
   const cleaned = String(hex || '').replace('#', '').trim()
@@ -37,7 +39,11 @@ function findClosestProductColor(targetHex, colorOptions = []) {
   return bestOption
 }
 
-export default function AIAnalysisPanel({ editor, productContext = {} }) {
+export default function AIAnalysisPanel({
+  editor,
+  productContext = {},
+  isAuthenticated = false,
+}) {
   const analysis = editor.analysis
   const recommendations = analysis?.recommendations
   const [placementFeedback, setPlacementFeedback] = useState('')
@@ -104,18 +110,63 @@ export default function AIAnalysisPanel({ editor, productContext = {} }) {
     <section className="editor-panel ai-analysis-panel">
       <div className="ai-panel-heading">
         <div>
-          <span className="eyebrow">AI DESIGN ADVISOR</span>
-          <h3>Rekomendasi Cerdas</h3>
+          <span className="eyebrow">REFERENSI &amp; AI ADVISOR</span>
+          <h3>Panduan Penempatan</h3>
         </div>
         <span className="ai-status-pill">
-          <Sparkles size={12} /> GEMINI
+          {isAuthenticated ? <><Sparkles size={12} /> GEMINI</> : <><Compass size={12} /> OPEN REF</>}
         </span>
       </div>
 
-      <p className="ai-panel-help">
-        Pilih gambar pada kanvas lalu klik <strong>Analisis AI</strong> di toolbar untuk rekomendasi
-        proporsi, kontras, dan penempatan presisi.
-      </p>
+      {!isAuthenticated ? (
+        <div className="ai-guest-box">
+          <p className="ai-panel-help">
+            Pilih objek pada kanvas lalu klik referensi posisi standar sablon berikut untuk
+            menerapkannya langsung (tanpa perlu login):
+          </p>
+          <div className="ai-quick-ref-grid">
+            {PRINT_PLACEMENT_PRESETS.filter(
+              (preset) => !preset.side || preset.side === productContext.selectedSide
+            ).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={`alt-pos-btn ${activeOptionCode === preset.code ? 'active' : ''}`}
+                onClick={() =>
+                  handleApplyPlacement({
+                    ...preset,
+                    area: preset.label,
+                    position_code: preset.code,
+                  })
+                }
+              >
+                <div className="alt-pos-header">
+                  <span>{preset.label}</span>
+                  <span className="alt-pos-dim">L: {preset.width_percent}%</span>
+                </div>
+                <p className="alt-pos-desc">{preset.description}</p>
+              </button>
+            ))}
+          </div>
+          {placementFeedback && (
+            <div className="ai-feedback-banner">
+              <Check size={13} />
+              <span>{placementFeedback}</span>
+            </div>
+          )}
+          <div className="ai-guest-login-hint">
+            <span>Ingin analisis komposisi otomatis via Gemini AI?</span>
+            <Link to="/login" className="auth-accent-link">
+              Masuk (Opsional)
+            </Link>
+          </div>
+        </div>
+      ) : (
+        <p className="ai-panel-help">
+          Pilih gambar pada kanvas lalu klik <strong>Analisis AI</strong> di toolbar untuk rekomendasi
+          proporsi, kontras, dan penempatan presisi.
+        </p>
+      )}
 
       {editor.isAnalyzing && (
         <div className="ai-loading-box">

@@ -24,7 +24,7 @@ export default function Navbar() {
           <span className="brand-mark">DSS</span>
           <div className="brand-text">
             <span className="brand-title">DIGITAL SABLON STUDIO</span>
-            <span className="brand-edition">ATELIER · ED. 2026</span>
+            <span className="brand-edition">OPEN STUDIO · SELF-PRINT READY</span>
           </div>
         </Link>
       </div>
@@ -35,10 +35,10 @@ export default function Navbar() {
           Beranda
         </NavLink>
         <NavLink to="/catalog" className={({ isActive }) => (isActive ? 'active' : '')}>
-          Katalog
+          Siluet & Referensi
         </NavLink>
         <NavLink to="/configurator/1" className={({ isActive }) => (isActive ? 'active' : '')}>
-          Studio 3D
+          Studio Desain
         </NavLink>
       </nav>
 
@@ -61,13 +61,17 @@ export default function Navbar() {
             </button>
           </div>
         ) : (
-          <Link to="/login" className="nav-login-link">
+          <Link
+            to="/login"
+            className="nav-login-link"
+            title="Opsional: masuk untuk menyimpan proyek ke cloud lintas perangkat"
+          >
             Masuk
           </Link>
         )}
 
-        <Link to="/catalog" className="nav-button">
-          <span>Mulai Desain</span>
+        <Link to="/configurator/1" className="nav-button">
+          <span>Buka Studio</span>
           <ArrowUpRight size={15} />
         </Link>
 
@@ -109,10 +113,10 @@ export default function Navbar() {
                 <span>01</span> Beranda
               </NavLink>
               <NavLink to="/catalog" onClick={closeMenu}>
-                <span>02</span> Katalog Koleksi
+                <span>02</span> Siluet & Referensi
               </NavLink>
               <NavLink to="/configurator/1" onClick={closeMenu}>
-                <span>03</span> Studio 3D
+                <span>03</span> Studio Desain 3D
               </NavLink>
             </nav>
 
@@ -129,12 +133,12 @@ export default function Navbar() {
                 </div>
               ) : (
                 <Link to="/login" className="mobile-login-btn" onClick={closeMenu}>
-                  Masuk ke Akun
+                  Masuk (Opsional · Cloud Sync)
                 </Link>
               )}
 
-              <Link to="/catalog" className="mobile-cta-btn" onClick={closeMenu}>
-                Mulai Kustomisasi 3D <ArrowUpRight size={15} />
+              <Link to="/configurator/1" className="mobile-cta-btn" onClick={closeMenu}>
+                Langsung Buka Studio 3D <ArrowUpRight size={15} />
               </Link>
             </div>
           </div>

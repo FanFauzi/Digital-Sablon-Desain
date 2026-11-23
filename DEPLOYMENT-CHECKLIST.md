@@ -2,6 +2,40 @@
 
 Dokumen ini adalah gerbang sebelum aplikasi dipasang pada server publik. CI yang hijau tidak berarti aplikasi sudah siap produksi: pengujian browser, konfigurasi domain, dan uji Gemini live tetap harus dilakukan.
 
+## 0. Panduan Deploy Online Cepat (Vercel / Netlify + Render / Railway)
+
+Repository ini sudah dilengkapi konfigurasi siap pakai:
+- **Frontend:** `frontend/vercel.json` (Vercel), `frontend/public/_redirects` & `frontend/public/_headers` (Netlify / Cloudflare Pages).
+- **Backend (Docker):** `backend/Dockerfile`, `backend/docker/entrypoint.sh`, `render.yaml` (Render Blueprint), dan `backend/railway.json` (Railway).
+
+### Langkah A — Deploy Backend Laravel ke Render atau Railway
+- **Opsi Render (Blueprint 1-klik):**
+  1. Buka Render → **New +** → **Blueprint** → pilih repository GitHub ini (file `render.yaml` terdeteksi otomatis).
+  2. Setelah service `digital-sablon-api` aktif, salin URL HTTPS-nya (misal: `https://digital-sablon-api.onrender.com`).
+  3. Verifikasi `GET https://digital-sablon-api.onrender.com/up` mengembalikan status `200 OK`.
+- **Opsi Railway:**
+  1. Buka Railway → **New Project** → **Deploy from GitHub repo** → atur **Root Directory** = `backend` (otomatis memakai `backend/Dockerfile` & `backend/railway.json`).
+  2. Tambahkan environment variables: `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` (isi hasil `php artisan key:generate --show`), `DB_CONNECTION=sqlite` (atau hubungkan plugin MySQL/PostgreSQL Railway), `CORS_ALLOWED_ORIGINS`, dan opsional `GEMINI_API_KEY`.
+  3. Generate public domain di tab Networking Railway.
+
+> **Catatan Database & Storage:** Jika memakai SQLite di Render/Railway, pasang **Persistent Volume/Disk** (misal di `/var/data`) lalu arahkan `DB_DATABASE=/var/data/database.sqlite` atau gunakan Managed PostgreSQL/MySQL agar data proyek tidak ter-reset saat redeploy.
+
+### Langkah B — Deploy Frontend React ke Vercel atau Netlify
+1. Hubungkan repository GitHub ke **Vercel** atau **Netlify**.
+2. Atur **Root Directory** = `frontend`, **Build Command** = `npm run build`, **Output Directory** = `dist`.
+3. Tambahkan Environment Variable:
+   - `VITE_API_BASE_URL=https://<domain-backend-anda>/api/v1`
+   *(Jika dikosongkan, Digital Sablon Studio tetap berjalan penuh sebagai Open Studio dengan penyimpanan lokal browser & ekspor 300 DPI tanpa error.)*
+4. Deploy lalu salin URL HTTPS frontend (misal: `https://digital-sablon-studio.vercel.app`).
+
+### Langkah C — Sambungkan CORS Backend ke Domain Frontend
+1. Kembali ke dashboard Render / Railway → ubah variabel `CORS_ALLOWED_ORIGINS` menjadi URL persis frontend Anda (tanpa garis miring di akhir), contoh:
+   `CORS_ALLOWED_ORIGINS=https://digital-sablon-studio.vercel.app`
+2. Jika ingin mengaktifkan fitur **Analisis AI Gemini**, isi `GEMINI_API_KEY` di environment backend (jangan di frontend).
+3. Restart / Redeploy backend agar `php artisan config:cache` memuat nilai CORS & Gemini terbaru.
+
+---
+
 ## 1. Konfigurasi environment backend
 
 Buat environment production di server, jangan menyalin file .env lokal ke Git.

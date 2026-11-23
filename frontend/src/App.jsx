@@ -1,6 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Navbar from './components/Navbar'
-import ProtectedRoute from './components/ProtectedRoute'
 import AuthProvider from './contexts/AuthProvider'
 import HomePage from './pages/HomePage'
 import CatalogPage from './pages/CatalogPage'
@@ -19,22 +18,8 @@ export default function App() {
           <Route path="/catalog" element={<CatalogPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route
-            path="/editor/:shirtId"
-            element={
-              <ProtectedRoute>
-                <EditorPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/configurator/:shirtId"
-            element={
-              <ProtectedRoute>
-                <EditorPage />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/editor/:shirtId" element={<EditorPage />} />
+          <Route path="/configurator/:shirtId" element={<EditorPage />} />
           <Route
             path="/configurator"
             element={<Navigate to="/configurator/1" replace />}

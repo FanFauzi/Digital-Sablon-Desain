@@ -31,11 +31,12 @@
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Spacing Scale (4, 8, 12, 16, 24, 32, 40, 48, 64, 80, 96, 120) */
+  /* Spacing Scale (4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 120) */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
   --space-10: 40px;
@@ -1991,6 +1992,267 @@ img, svg {
   text-underline-offset: 3px;
 }
 
+.auth-guest-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: var(--space-5) 0 var(--space-4);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+.auth-guest-divider::before,
+.auth-guest-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background-color: var(--color-line);
+}
+
+.btn-auth-guest {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-auth-guest:hover {
+  background-color: var(--color-ink);
+  color: var(--color-white);
+}
+
+/* ==========================================================================
+   OPEN STUDIO REFERENCE LIBRARY & SELF-PRINT COMPONENTS
+   ========================================================================== */
+
+.reference-section {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 80px 5vw;
+  border-top: var(--border-line);
+}
+
+.catalog-reference-section {
+  margin-top: var(--space-16);
+  padding-top: var(--space-12);
+  border-top: var(--border-line);
+}
+
+.catalog-reference-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-6);
+  margin-bottom: var(--space-8);
+  flex-wrap: wrap;
+}
+
+.catalog-reference-header h2 {
+  margin: 6px 0 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.catalog-reference-header p {
+  margin: 0;
+  max-width: 440px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-ink-soft);
+}
+
+.reference-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.reference-card {
+  background-color: var(--color-surface);
+  border: var(--border-line);
+  border-radius: var(--radius-md);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.reference-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-subtle);
+  border-color: var(--color-ink);
+}
+
+.reference-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-line);
+}
+
+.reference-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--color-olive);
+}
+
+.reference-color-chip {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(36, 37, 34, 0.28);
+  flex-shrink: 0;
+}
+
+.reference-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+.reference-tip {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--color-ink-soft);
+  flex: 1;
+}
+
+.reference-specs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background-color: var(--color-bg);
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-ink-soft);
+}
+
+.reference-specs strong {
+  color: var(--color-ink);
+}
+
+.reference-try-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  padding: 12px 14px;
+  background-color: var(--color-ink);
+  color: var(--color-white);
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  transition: background-color 0.15s ease;
+}
+
+.reference-try-btn:hover {
+  background-color: var(--color-charcoal);
+}
+
+.studio-open-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 10px 16px;
+  margin-bottom: var(--space-3);
+  background-color: var(--color-surface);
+  border: var(--border-line);
+  border-left: 3px solid var(--color-olive);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--color-ink);
+  flex-wrap: wrap;
+}
+
+.studio-open-banner-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-open-banner-link {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-olive);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.self-print-checklist {
+  padding: 10px 12px;
+  margin-bottom: var(--space-3);
+  background-color: var(--color-bg);
+  border: var(--border-line);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-ink-soft);
+}
+
+.self-print-checklist strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--color-ink);
+  font-size: 11px;
+}
+
+.self-print-checklist ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.ai-guest-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ai-quick-ref-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ai-guest-login-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: var(--space-2);
+  border-top: var(--border-line);
+  font-size: 11px;
+  color: var(--color-ink-soft);
+}
+
 /* ==========================================================================
    CUSTOMIZATION STUDIO (CREATIVE WORKSPACE 3D + 2D)
    ========================================================================== */
@@ -3346,6 +3608,12 @@ img, svg {
   }
 }
 
+@media (max-width: 1200px) {
+  .reference-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1024px) {
   .hero-grid {
     grid-template-columns: 1fr;
@@ -3355,7 +3623,8 @@ img, svg {
   .editorial-collection-grid,
   .studio-feature-grid,
   .product-grid,
-  .catalog-skeleton-grid {
+  .catalog-skeleton-grid,
+  .reference-grid {
     grid-template-columns: repeat(2, 1fr);
   }
 
@@ -3405,7 +3674,8 @@ img, svg {
   .editorial-collection-grid,
   .studio-feature-grid,
   .product-grid,
-  .catalog-skeleton-grid {
+  .catalog-skeleton-grid,
+  .reference-grid {
     grid-template-columns: 1fr;
   }
 

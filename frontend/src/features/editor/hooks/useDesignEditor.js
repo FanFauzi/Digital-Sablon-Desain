@@ -37,6 +37,15 @@ const SERIALIZED_OBJECT_PROPS = [
   'assetUrl',
 ]
 
+async function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result || ''))
+    reader.onerror = () => reject(new Error('Gagal membaca data gambar lokal.'))
+    reader.readAsDataURL(blob)
+  })
+}
+
 async function imageElementToBlob(element) {
   const width = element.naturalWidth || element.width
   const height = element.naturalHeight || element.height
@@ -891,14 +900,118 @@ export default function useDesignEditor(canvasElement) {
     }
   }, [])
 
+  const prepareSnapshotForLocal = useCallback(async (snapshot, isCurrentActiveSide = false) => {
+    if (!snapshot || !Array.isArray(snapshot.objects)) {
+      return {
+        memorySnapshot: snapshot,
+        localSnapshot: snapshot,
+      }
+    }
+
+    const canvas = canvasRef.current
+    const memoryObjects = []
+    const localObjects = []
+
+    for (const object of snapshot.objects) {
+      if (!object || String(object.type || '').toLowerCase() !== 'image') {
+        memoryObjects.push(object)
+        localObjects.push(object)
+        continue
+      }
+
+      const editorId = object.editorId || crypto.randomUUID()
+      const existingMeta = imageAssetsRef.current.get(editorId) || null
+      let persistentSrc =
+        typeof object.src === 'string' && object.src.startsWith('data:image/')
+          ? object.src
+          : null
+
+      if (!persistentSrc) {
+        let blobSource = existingMeta?.file instanceof Blob ? existingMeta.file : null
+
+        if (!blobSource && typeof object.src === 'string' && object.src.startsWith('blob:')) {
+          const response = await fetch(object.src)
+          blobSource = await response.blob()
+        }
+
+        if (!blobSource && isCurrentActiveSide && canvas) {
+          const liveObject = canvas.getObjects().find((item) => item.editorId === editorId)
+          if (liveObject && typeof liveObject.getElement === 'function') {
+            blobSource = await imageElementToBlob(liveObject.getElement())
+          }
+        }
+
+        if (blobSource) {
+          persistentSrc = await blobToDataUrl(blobSource)
+        }
+      }
+
+      memoryObjects.push({
+        ...object,
+        editorId,
+        src: existingMeta?.objectUrl || object.src || persistentSrc,
+        crossOrigin: undefined,
+      })
+
+      localObjects.push({
+        ...object,
+        editorId,
+        src: persistentSrc || object.src,
+        crossOrigin: undefined,
+      })
+    }
+
+    return {
+      memorySnapshot: {
+        ...snapshot,
+        objects: memoryObjects,
+      },
+      localSnapshot: {
+        ...snapshot,
+        objects: localObjects,
+      },
+    }
+  }, [])
+
   // Format proyek versi 2 menyimpan canvas depan, belakang, lengan kiri, dan lengan kanan secara terpisah.
-  // Gambar diunggah terpisah sebagai file aset agar payload JSON tidak memuat Base64 besar.
-  const serializeCanvas = useCallback(async () => {
+  // Saat login (cloud), gambar diunggah sebagai file aset; untuk mode tamu (local), gambar disimpan ke IndexedDB browser.
+  const serializeCanvas = useCallback(async ({ storageMode = 'cloud' } = {}) => {
     const activeSide = activeSideRef.current
     const activeSnapshot = await serializeCurrentCanvas()
     const rawSides = {
       ...sideSnapshotsRef.current,
       [activeSide]: activeSnapshot,
+    }
+
+    if (storageMode === 'local') {
+      const frontPrepared = await prepareSnapshotForLocal(rawSides.front, activeSide === 'front')
+      const backPrepared = await prepareSnapshotForLocal(rawSides.back, activeSide === 'back')
+      const leftSleevePrepared = await prepareSnapshotForLocal(
+        rawSides.left_sleeve,
+        activeSide === 'left_sleeve'
+      )
+      const rightSleevePrepared = await prepareSnapshotForLocal(
+        rawSides.right_sleeve,
+        activeSide === 'right_sleeve'
+      )
+
+      sideSnapshotsRef.current = {
+        front: frontPrepared.memorySnapshot,
+        back: backPrepared.memorySnapshot,
+        left_sleeve: leftSleevePrepared.memorySnapshot,
+        right_sleeve: rightSleevePrepared.memorySnapshot,
+      }
+
+      return {
+        schemaVersion: 2,
+        activeSide,
+        sides: {
+          front: frontPrepared.localSnapshot,
+          back: backPrepared.localSnapshot,
+          left_sleeve: leftSleevePrepared.localSnapshot,
+          right_sleeve: rightSleevePrepared.localSnapshot,
+        },
+      }
     }
 
     const frontPrepared = await prepareSnapshotForCloud(
@@ -935,7 +1048,7 @@ export default function useDesignEditor(canvasElement) {
         right_sleeve: rightSleevePrepared.cloudSnapshot,
       },
     }
-  }, [prepareSnapshotForCloud, serializeCurrentCanvas])
+  }, [prepareSnapshotForCloud, prepareSnapshotForLocal, serializeCurrentCanvas])
 
   // Tetap mendukung proyek lama yang hanya menyimpan satu snapshot canvas.
   const restoreCanvas = useCallback(async (snapshot, preferredSide = 'front') => {

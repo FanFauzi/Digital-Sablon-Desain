@@ -43,39 +43,39 @@ export default function LoginPage() {
         {/* Left Side: Editorial Brand Panel */}
         <section className="auth-brand-panel">
           <div className="auth-brand-top">
-            <span className="auth-edition-badge">ATELIER · ED. 2026</span>
-            <span className="auth-brand-code">ARCHIVE // AUTH-01</span>
+            <span className="auth-edition-badge">OPEN STUDIO · OPSIONAL</span>
+            <span className="auth-brand-code">CLOUD SYNC // AUTH-01</span>
           </div>
 
           <div className="auth-brand-center">
             <h2 className="auth-brand-quote">
-              “Satu akun untuk menyimpan seluruh eksplorasi rancangan 3D, palet warna, dan aset grafis kreasimu.”
+              “Studio 3D dan ekspor cetak 300 DPI bebas dipakai tanpa login. Masuk hanya diperlukan jika ingin menyimpan proyek di cloud atau memakai Analisis AI Gemini.”
             </h2>
             <div className="auth-feature-list">
               <div className="auth-feature-row">
                 <Sparkles size={14} />
-                <span>Simpan proyek desain lintas perangkat</span>
+                <span>Sinkronisasi draf proyek antar perangkat via cloud</span>
               </div>
               <div className="auth-feature-row">
                 <ShieldCheck size={14} />
-                <span>Ekspor file cetak 300 DPI beresolusi tinggi</span>
+                <span>Akses Analisis Komposisi &amp; Penempatan AI Gemini</span>
               </div>
             </div>
           </div>
 
           <div className="auth-brand-bottom">
             <span>DIGITAL SABLON STUDIO</span>
-            <span>JAKARTA · INDONESIA</span>
+            <span>OPEN ACCESS FOR CREATORS</span>
           </div>
         </section>
 
         {/* Right Side: Form Panel */}
         <section className="auth-form-panel">
           <div className="auth-form-wrapper">
-            <span className="eyebrow">SIGN IN TO CONTINUE</span>
+            <span className="eyebrow">OPSIONAL · SIMPAN PROYEK CLOUD</span>
             <h1 className="auth-title">Masuk ke Akun</h1>
             <p className="auth-subtitle">
-              Akses kembali proyek kustomisasi pakaian dan riwayat desainmu.
+              Ingin langsung mendesain atau cari referensi? Kamu bisa langsung membuka studio tanpa akun.
             </p>
 
             <form className="auth-form-clean" onSubmit={handleSubmit}>
@@ -126,10 +126,19 @@ export default function LoginPage() {
                 className="btn-auth-submit"
                 disabled={isSubmitting || loading}
               >
-                <span>{isSubmitting ? 'Memproses Akses...' : 'Masuk ke Studio'}</span>
+                <span>{isSubmitting ? 'Memproses Akses...' : 'Masuk untuk Cloud Sync'}</span>
                 <ArrowUpRight size={15} />
               </button>
             </form>
+
+            <div className="auth-guest-divider">
+              <span>atau langsung berkarya</span>
+            </div>
+
+            <Link to="/configurator/1" className="btn-auth-guest">
+              <span>Lanjut ke Studio 3D Tanpa Akun</span>
+              <ArrowUpRight size={15} />
+            </Link>
 
             <div className="auth-footer-nav">
               <p>

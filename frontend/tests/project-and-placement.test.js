@@ -4,7 +4,10 @@ import { Buffer } from 'node:buffer'
 import * as THREE from 'three'
 
 import { PRINT_PLACEMENT_PRESETS } from '../src/features/configurator/store/configuratorStore.js'
-import { getPlacementFromPreset } from '../src/features/editor/utils/placementUtils.js'
+import {
+  computeUniformExportPlacement,
+  getPlacementFromPreset,
+} from '../src/features/editor/utils/placementUtils.js'
 import { getCloudProjectId } from '../src/utils/projectIds.js'
 import { createAnalysisCacheKey } from '../src/features/editor/utils/analysisCacheKey.js'
 import { syncCameraToPrintSide } from '../src/features/configurator/utils/cameraView.js'
@@ -13,6 +16,12 @@ import {
   buildExactGarmentSurfaceMeshes,
   mergeGeometriesToIndexed,
 } from '../src/features/configurator/utils/garmentSurfaceMesh.js'
+import {
+  FALLBACK_SHIRTS,
+  PRINT_REFERENCE_GUIDES,
+  getFallbackShirtById,
+} from '../src/data/studioReferences.js'
+import { buildPlacementSheetSideDescriptors } from '../src/features/configurator/services/exportService.js'
 
 test('placement utility preserves position and size from every configured preset', () => {
   for (const preset of PRINT_PLACEMENT_PRESETS) {
@@ -244,4 +253,74 @@ test('3D garment surface extractor builds front, back, and sleeve print meshes w
   assert.ok(surfaceMapping.silhouettes.front.length >= 6)
   assert.ok(surfaceMapping.silhouettes.back.length >= 6)
   assert.ok(surfaceMapping.aspectRatios.front > 0)
+})
+
+test('open studio self-print references map to valid silhouettes, print sides, presets, and HEX colors', () => {
+  const validSides = new Set(['front', 'back', 'left_sleeve', 'right_sleeve'])
+
+  for (const shirt of FALLBACK_SHIRTS) {
+    assert.equal(shirt.print_areas.length, 4)
+    for (const area of shirt.print_areas) {
+      assert.ok(validSides.has(area.view_side))
+      assert.ok(area.physical_width_cm > 0 && area.physical_height_cm > 0)
+      assert.equal(area.dpi, 300)
+    }
+  }
+
+  for (const ref of PRINT_REFERENCE_GUIDES) {
+    const garment = getFallbackShirtById(ref.garmentId)
+    assert.equal(garment.id, ref.garmentId)
+    assert.ok(validSides.has(ref.side))
+    assert.match(ref.suggestedColor, /^#[0-9A-Fa-f]{6}$/)
+    const placement = getPlacementFromPreset(ref.preset, PRINT_PLACEMENT_PRESETS)
+    assert.ok(placement.width_percent > 0)
+  }
+})
+
+test('garment placement sheet describes all 4 sides with accurate design status and physical specs', () => {
+  const hoodie = getFallbackShirtById(3)
+  const descriptors = buildPlacementSheetSideDescriptors({
+    printAreas: hoodie.print_areas,
+    sidePreviews: {
+      front: 'data:image/png;base64,front',
+      back: null,
+      left_sleeve: 'data:image/png;base64,sleeve',
+      right_sleeve: null,
+    },
+    activeSide: 'back',
+    designPreview: 'data:image/png;base64,active-back',
+  })
+
+  assert.equal(descriptors.length, 4)
+  assert.deepEqual(
+    descriptors.map((d) => [d.id, d.hasDesign, d.areaSpec]),
+    [
+      ['front', true, '26 × 26 cm · 300 DPI'],
+      ['back', true, '32 × 42 cm · 300 DPI'],
+      ['left_sleeve', true, '10 × 28 cm · 300 DPI'],
+      ['right_sleeve', false, '10 × 28 cm · 300 DPI'],
+    ]
+  )
+})
+
+test('PNG print export keeps exact 1:1 aspect ratio without stretching when canvas ratio differs from physical print box', () => {
+  // Simulasi T-Shirt: area kanvas 2D mengikuti siluet 3D (920 × 821, rasio ~1.12),
+  // sedangkan ukuran cetak fisik depan 28 × 36 cm @ 300 DPI = 3307 × 4252 px (rasio ~0.78).
+  const placement = computeUniformExportPlacement({
+    sourceWidth: 920,
+    sourceHeight: 821,
+    targetWidth: 3307,
+    targetHeight: 4252,
+  })
+
+  const sourceRatio = 920 / 821
+  const exportedRatio = placement.drawWidth / placement.drawHeight
+
+  assert.ok(
+    Math.abs(sourceRatio - exportedRatio) < 0.002,
+    `Aspek rasio harus tetap ${sourceRatio.toFixed(4)}, bukan ${exportedRatio.toFixed(4)}`
+  )
+  assert.ok(placement.drawWidth <= 3307 && placement.drawHeight <= 4252)
+  assert.equal(placement.offsetX, Math.round((3307 - placement.drawWidth) / 2))
+  assert.equal(placement.offsetY, Math.round((4252 - placement.drawHeight) / 2))
 })

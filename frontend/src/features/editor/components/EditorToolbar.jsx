@@ -8,9 +8,15 @@ import {
   Sparkles,
   RotateCw,
   Trash2,
+  Shirt,
 } from 'lucide-react'
 
-export default function EditorToolbar({ editor, exportOptions }) {
+export default function EditorToolbar({
+  editor,
+  exportOptions,
+  isAuthenticated = false,
+  onExportPlacementSheet,
+}) {
   const handleUpload = async (event) => {
     const file = event.target.files?.[0]
 
@@ -111,6 +117,12 @@ export default function EditorToolbar({ editor, exportOptions }) {
           className={`tool-btn-ai ${editor.isAnalyzing ? 'analyzing' : ''}`}
           disabled={exportOptions?.isSwitchingSide || editor.isAnalyzing}
           onClick={() => {
+            if (!isAuthenticated) {
+              alert(
+                'Analisis AI Gemini memerlukan masuk akun (opsional). Tanpa login, kamu tetap bisa menggunakan Preset Posisi Sablon di tab Artwork dan Referensi Cepat di panel kanan secara gratis!'
+              )
+              return
+            }
             editor
               .analyzeSelectedImage({
                 shirtType: exportOptions?.shirtType,
@@ -122,7 +134,11 @@ export default function EditorToolbar({ editor, exportOptions }) {
                 alert(error.message || 'Pilih gambar terlebih dahulu pada kanvas untuk dianalisis.')
               })
           }}
-          title="Analisis kecerdasan buatan untuk proporsi, kontras, dan penempatan"
+          title={
+            isAuthenticated
+              ? 'Analisis kecerdasan buatan untuk proporsi, kontras, dan penempatan'
+              : 'Analisis AI Gemini (opsional · perlu masuk akun)'
+          }
         >
           <Sparkles size={14} />
           <span>{editor.isAnalyzing ? 'Menganalisis...' : 'Analisis AI'}</span>
@@ -141,19 +157,38 @@ export default function EditorToolbar({ editor, exportOptions }) {
                   : ''
 
               alert(
-                `File cetak siap: ${result.pixelWidth} × ${result.pixelHeight} px\n` +
-                  `${result.physicalWidthCm} × ${result.physicalHeightCm} cm @ ${result.dpi} DPI` +
+                `File siap cetak mandiri diunduh:\n${result.pixelWidth} × ${result.pixelHeight} px\n` +
+                  `${result.physicalWidthCm} × ${result.physicalHeightCm} cm @ ${result.dpi} DPI (PNG Transparan)` +
                   clippingMessage
               )
             } catch (error) {
               alert(error.message || 'Gagal mengekspor desain.')
             }
           }}
-          title="Ekspor file transparan 300 DPI siap cetak"
+          title="Unduh file PNG transparan 300 DPI siap cetak sendiri"
         >
           <Download size={14} />
-          <span>Export PNG (300 DPI)</span>
+          <span>Unduh Cetak 300 DPI</span>
         </button>
+
+        {typeof onExportPlacementSheet === 'function' && (
+          <button
+            type="button"
+            className="tool-btn-item"
+            disabled={exportOptions?.isSwitchingSide}
+            onClick={async () => {
+              try {
+                await onExportPlacementSheet()
+              } catch (error) {
+                alert(error.message || 'Gagal mengekspor letak desain kaos.')
+              }
+            }}
+            title="Unduh lembar panduan letak desain berupa gambar kaos kustomisasi 4 sisi (Depan, Belakang, Lengan)"
+          >
+            <Shirt size={14} />
+            <span>Export Letak Kaos</span>
+          </button>
+        )}
       </div>
 
       <div className="toolbar-separator" />

@@ -7,8 +7,8 @@ export default function ProductCard({ product }) {
   const isHoodie = combinedLabel.includes('hoodie')
   const modelPath = isHoodie ? '/models/hoodie.glb' : '/models/Tshirt.glb'
 
-  const materialTag = isHoodie ? 'FRENCH TERRY · 380 GSM' : 'COMBED 24S · 190 GSM'
-  const cutTag = isHoodie ? 'BOXY DROP HOOD' : 'REGULAR FIT CREW'
+  const materialTag = isHoodie ? 'AREA CETAK 32×42 CM · 300 DPI' : 'AREA CETAK 28×36 CM · 300 DPI'
+  const cutTag = isHoodie ? 'HOODIE · 4 SISI CETAK' : 'T-SHIRT · 4 SISI CETAK'
 
   const availableColors = product?.variants
     ? [...new Map(product.variants.map((v) => [v.color_hex, v.color_hex])).values()].slice(0, 5)
@@ -72,7 +72,7 @@ export default function ProductCard({ product }) {
             className="product-customize-btn"
             aria-label={`Buka studio 3D untuk ${product.name}`}
           >
-            <span>Kustomisasi di Studio 3D</span>
+            <span>Desain &amp; Cetak Sendiri (Gratis)</span>
             <ArrowUpRight size={15} />
           </Link>
         </div>
