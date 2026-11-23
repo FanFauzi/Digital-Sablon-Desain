@@ -2,34 +2,67 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 
 const GarmentModelCanvas = lazy(() => import('./GarmentModelCanvas'))
 
-function PreviewPlaceholder({ isHoodie, label, loading }) {
+function PreviewPlaceholder({ isHoodie, label, loading, interactive, onActivate }) {
   return (
     <div className="garment-preview-placeholder" role="status" aria-live="polite">
       <svg
         className="garment-placeholder-silhouette"
-        viewBox="0 0 180 180"
+        viewBox="0 0 220 220"
         fill="none"
         aria-hidden="true"
       >
         {isHoodie ? (
-          <path
-            d="M66 28C66 20 77 14 90 14C103 14 114 20 114 28L122 42L152 60L140 94L124 85V154H56V85L40 94L28 60L58 42L66 28Z"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
+          <>
+            <path
+              d="M78 34C78 22 92 14 110 14C128 14 142 22 142 34L152 52L192 76L176 118L154 106V196H66V106L44 118L28 76L68 52L78 34Z"
+              fill="#dcdcd6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M84 142H136L144 176H76L84 142Z"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeDasharray="4 4"
+            />
+          </>
         ) : (
-          <path
-            d="M68 30C73 37 81 40 90 40C99 40 107 37 112 30L152 54L138 86L122 78V154H58V78L42 86L28 54L68 30Z"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
+          <>
+            <path
+              d="M80 34C87 44 98 48 110 48C122 48 133 44 140 34L192 66L174 108L152 96V196H68V96L46 108L28 66L80 34Z"
+              fill="#dcdcd6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            <rect
+              x="86"
+              y="74"
+              width="48"
+              height="62"
+              rx="2"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeDasharray="4 4"
+            />
+          </>
         )}
       </svg>
-      <span className="garment-placeholder-label">
-        {loading ? `Memuat ${label}...` : label}
-      </span>
+
+      {interactive && !loading ? (
+        <button
+          type="button"
+          className="garment-activate-3d-btn"
+          onClick={onActivate}
+        >
+          Putar Preview 3D 360°
+        </button>
+      ) : (
+        <span className="garment-placeholder-label">
+          {loading ? `Memuat ${label}...` : label}
+        </span>
+      )}
     </div>
   )
 }
@@ -37,7 +70,7 @@ function PreviewPlaceholder({ isHoodie, label, loading }) {
 export default function GarmentModelPreview({
   modelPath,
   fallbackPath,
-  eager = false,
+  mode = 'viewport',
   label,
 }) {
   const containerRef = useRef(null)
@@ -46,75 +79,65 @@ export default function GarmentModelPreview({
 
   const isHoodie = String(modelPath || '').toLowerCase().includes('hoodie')
   const displayLabel = label || (isHoodie ? 'Model Hoodie 3D' : 'Model T-Shirt 3D')
+  const isInteractionMode = mode === 'interaction'
+
+  const activatePreview = () => {
+    setShouldLoad(true)
+    setIsVisible(true)
+  }
 
   useEffect(() => {
     const node = containerRef.current
     if (!node) return undefined
 
-    let idleHandle = null
-    let timeoutHandle = null
-    let cancelled = false
-
-    const activate = () => {
-      if (!cancelled) setShouldLoad(true)
-    }
-
-    if (eager) {
-      // Defer 3D chunk & GLB download until after initial paint so FCP/LCP stay fast.
-      if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-        idleHandle = window.requestIdleCallback(activate, { timeout: 1200 })
-      } else {
-        timeoutHandle = window.setTimeout(activate, 300)
-      }
-    }
-
     if (typeof IntersectionObserver === 'undefined') {
-      timeoutHandle = window.setTimeout(() => {
-        if (!cancelled) {
+      if (!isInteractionMode) {
+        const timer = window.setTimeout(() => {
           setIsVisible(true)
           setShouldLoad(true)
-        }
-      }, eager ? 300 : 0)
-      return () => {
-        cancelled = true
-        if (idleHandle !== null && 'cancelIdleCallback' in window) {
-          window.cancelIdleCallback(idleHandle)
-        }
-        if (timeoutHandle !== null) window.clearTimeout(timeoutHandle)
+        }, 0)
+        return () => window.clearTimeout(timer)
       }
+      return undefined
     }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
         const intersecting = Boolean(entry?.isIntersecting)
         setIsVisible(intersecting)
-        if (intersecting && !eager) {
+        if (intersecting && !isInteractionMode) {
           setShouldLoad(true)
         }
       },
-      { rootMargin: eager ? '0px' : '120px 0px' }
+      { rootMargin: '0px', threshold: 0.05 }
     )
 
     observer.observe(node)
 
     return () => {
-      cancelled = true
       observer.disconnect()
-      if (idleHandle !== null && 'cancelIdleCallback' in window) {
-        window.cancelIdleCallback(idleHandle)
-      }
-      if (timeoutHandle !== null) window.clearTimeout(timeoutHandle)
     }
-  }, [eager])
+  }, [isInteractionMode])
 
   const placeholder = (
-    <PreviewPlaceholder isHoodie={isHoodie} label={displayLabel} loading={shouldLoad} />
+    <PreviewPlaceholder
+      isHoodie={isHoodie}
+      label={displayLabel}
+      loading={shouldLoad}
+      interactive={isInteractionMode}
+      onActivate={activatePreview}
+    />
   )
 
   return (
     <div
       ref={containerRef}
       className="garment-model-preview"
+      onPointerEnter={(event) => {
+        if (isInteractionMode && !shouldLoad && event.pointerType === 'mouse') {
+          activatePreview()
+        }
+      }}
       style={{
         position: 'absolute',
         inset: 0,

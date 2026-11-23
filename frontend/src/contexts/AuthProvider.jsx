@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import api from '../services/api'
 import { AuthContext } from './authContext'
 
 const TOKEN_KEY = 'dss_access_token'
+const loadApi = () => import('../services/api').then((mod) => mod.default)
 
 export default function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -14,7 +14,8 @@ export default function AuthProvider({ children }) {
 
     if (!token) return undefined
 
-    api.get('/auth/me')
+    loadApi()
+      .then((api) => api.get('/auth/me'))
       .then((response) => {
         if (isMounted) setUser(response.data.data.user)
       })
@@ -37,12 +38,14 @@ export default function AuthProvider({ children }) {
   }, [])
 
   const login = useCallback(async (credentials) => {
+    const api = await loadApi()
     const response = await api.post('/auth/login', credentials)
     acceptSession(response.data.data)
     return response.data.data.user
   }, [acceptSession])
 
   const register = useCallback(async (details) => {
+    const api = await loadApi()
     const response = await api.post('/auth/register', details)
     acceptSession(response.data.data)
     return response.data.data.user
@@ -50,6 +53,7 @@ export default function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
+      const api = await loadApi()
       await api.post('/auth/logout')
     } finally {
       localStorage.removeItem(TOKEN_KEY)

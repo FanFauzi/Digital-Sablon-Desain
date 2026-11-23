@@ -14,7 +14,7 @@
   --color-ink-soft: #65655F;
   --color-line: #D5D0C8;
   --color-charcoal: #292B29;
-  --color-olive: #777B68;
+  --color-olive: #585D4B;
   --color-clay: #B58D7B;
   --color-sage: #A8ADA0;
   --color-white: #FFFFFF;
@@ -477,6 +477,7 @@ img, svg {
   white-space: nowrap;
   padding: 10px 0;
   border-bottom: var(--border-line-dark);
+  contain: layout paint style;
 }
 
 .ticker-track {
@@ -486,6 +487,7 @@ img, svg {
   font-size: 11px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
+  will-change: transform;
   animation: tickerSlide 35s linear infinite;
 }
 
@@ -495,8 +497,8 @@ img, svg {
 }
 
 @keyframes tickerSlide {
-  0% { transform: translateX(0); }
-  100% { transform: translateX(-50%); }
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
 }
 
 /* 2. Editorial Hero */
@@ -3725,9 +3727,9 @@ img, svg {
 }
 
 .garment-placeholder-silhouette {
-  width: 96px;
-  height: 96px;
-  opacity: 0.45;
+  width: 148px;
+  height: 148px;
+  color: #6b6c63;
 }
 
 .garment-placeholder-label {
@@ -3735,4 +3737,37 @@ img, svg {
   font-size: 11px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.garment-activate-3d-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 15px;
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-white);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.garment-activate-3d-btn:hover {
+  background: var(--color-charcoal);
+  transform: translateY(-1px);
+}
+
+.brand-statement-section,
+.featured-collection-section,
+.reference-section,
+.studio-feature-section,
+.craft-specs-section,
+.editorial-footer {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 640px;
 }

@@ -91,7 +91,7 @@ export default function HomePage() {
                 <div style={{ position: 'absolute', inset: 0 }}>
                   <GarmentModelPreview
                     modelPath="/models/Tshirt.glb"
-                    eager
+                    mode="interaction"
                     label="Preview Kaos 3D"
                   />
                 </div>
@@ -175,7 +175,7 @@ export default function HomePage() {
               </p>
               <div className="garment-card-action">
                 <Link to="/editor/1" className="btn-card-primary">
-                  <span>Buka di Studio Desain</span>
+                  <span>Desain Basic T-Shirt</span>
                   <ArrowUpRight size={14} />
                 </Link>
               </div>
@@ -199,7 +199,7 @@ export default function HomePage() {
               </p>
               <div className="garment-card-action">
                 <Link to="/editor/3" className="btn-card-primary">
-                  <span>Buka di Studio Desain</span>
+                  <span>Desain Classic Hoodie</span>
                   <ArrowUpRight size={14} />
                 </Link>
               </div>
