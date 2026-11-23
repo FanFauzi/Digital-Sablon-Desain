@@ -227,5 +227,3 @@ export async function export3DVideoWebM({
     stream.getTracks().forEach((track) => track.stop())
   }
 }
-
-export const export3DVideoAnimation = export3DVideoWebM

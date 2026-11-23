@@ -9,6 +9,7 @@ import {
 import {
   export3DMockupImage,
   export3DModelGLB,
+  export3DVideoWebM,
 } from '../services/exportService'
 
 const SIDEBAR_TABS = [
@@ -104,8 +105,9 @@ export default function Sidebar({
   const updateExportConfig = useConfiguratorStore((s) => s.updateExportConfig)
 
   const [isDraggingOver, setIsDraggingOver] = useState(false)
-  const [hexInput, setHexInput] = useState(selectedColor || '#FFFFFF')
+  const [hexDraft, setHexDraft] = useState(null)
   const [exportStatus, setExportStatus] = useState('')
+  const hexInput = hexDraft ?? (selectedColor || '#FFFFFF').toUpperCase()
 
   const handleFilesSelected = async (files) => {
     if (!files || files.length === 0 || isSwitchingSide) return
@@ -131,6 +133,7 @@ export default function Sidebar({
       : `#${hexInput.trim()}`
     if (/^#[0-9A-Fa-f]{6}$/.test(formatted)) {
       onColorChange(formatted.toUpperCase())
+      setHexDraft(null)
     } else {
       alert('Masukkan kode HEX 6 digit yang valid, contoh: #3182CE')
     }
@@ -146,6 +149,7 @@ export default function Sidebar({
     }
 
     await editor.applyRecommendedPlacement({
+      ...preset,
       targetSide: preset.side || selectedSide,
       placementZone: preset.zone,
     })
@@ -192,6 +196,15 @@ export default function Sidebar({
           fileNamePrefix: baseName,
         })
         setExportStatus(`Berhasil mengunduh model 3D ${res.fileName}`)
+      } else if (format === 'webm') {
+        if (!ctx?.gl) {
+          throw new Error('3D Viewer belum siap. Beralih ke mode 3D atau Split terlebih dahulu.')
+        }
+        const res = await export3DVideoWebM({
+          gl: ctx.gl,
+          fileNamePrefix: baseName,
+        })
+        setExportStatus(`Berhasil mengunduh video 3D ${res.fileName}`)
       }
     } catch (error) {
       setExportStatus('')
@@ -425,7 +438,7 @@ export default function Sidebar({
                     }`}
                     onClick={() => {
                       onColorChange(item.hex)
-                      setHexInput(item.hex)
+                      setHexDraft(null)
                     }}
                     title={`${item.name} (${item.hex})`}
                   >
@@ -449,14 +462,14 @@ export default function Sidebar({
                   }
                   onChange={(e) => {
                     onColorChange(e.target.value)
-                    setHexInput(e.target.value.toUpperCase())
+                    setHexDraft(null)
                   }}
                   aria-label="Color Picker"
                 />
                 <input
                   type="text"
                   value={hexInput}
-                  onChange={(e) => setHexInput(e.target.value)}
+                  onChange={(e) => setHexDraft(e.target.value)}
                   placeholder="#FFFFFF"
                   maxLength={7}
                 />
@@ -487,7 +500,7 @@ export default function Sidebar({
               className="sidebar-reset-btn"
               onClick={() => {
                 onColorChange('#FFFFFF')
-                setHexInput('#FFFFFF')
+                setHexDraft(null)
               }}
             >
               ↺ Kembalikan Warna Default (White)
@@ -746,6 +759,14 @@ export default function Sidebar({
                   onClick={() => handleExport3D('glb')}
                 >
                   📦 Export Objek 3D (.GLB Binary)
+                </button>
+                <button
+                  type="button"
+                  className="sidebar-action-btn full-width"
+                  disabled={exportConfig.isExporting || workspaceMode === '2d'}
+                  onClick={() => handleExport3D('webm')}
+                >
+                  🎬 Export Simulasi Video 3D (.WebM)
                 </button>
               </div>
               {exportStatus && (

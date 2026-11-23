@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
+import * as THREE from 'three'
 
 import { PRINT_PLACEMENT_PRESETS } from '../src/features/configurator/store/configuratorStore.js'
 import { getPlacementFromPreset } from '../src/features/editor/utils/placementUtils.js'
@@ -8,12 +9,17 @@ import { getCloudProjectId } from '../src/utils/projectIds.js'
 import { createAnalysisCacheKey } from '../src/features/editor/utils/analysisCacheKey.js'
 import { syncCameraToPrintSide } from '../src/features/configurator/utils/cameraView.js'
 import { addPngDpiMetadata } from '../src/features/editor/utils/pngDpiMetadata.js'
+import {
+  buildExactGarmentSurfaceMeshes,
+  mergeGeometriesToIndexed,
+} from '../src/features/configurator/utils/garmentSurfaceMesh.js'
 
 test('placement utility preserves position and size from every configured preset', () => {
   for (const preset of PRINT_PLACEMENT_PRESETS) {
     const placement = getPlacementFromPreset(preset.id, PRINT_PLACEMENT_PRESETS)
 
-    assert.equal(placement.area, preset.side)
+    assert.equal(placement.area, preset.side || preset.label)
+    assert.ok(typeof placement.area === 'string' && placement.area.length > 0)
     assert.equal(placement.position_code, preset.code || preset.id)
     assert.equal(placement.position_x_percent, preset.position_x_percent)
     assert.equal(placement.position_y_percent, preset.position_y_percent)
@@ -204,4 +210,38 @@ test('PNG export rejects unsupported DPI values and truncated PNG files', async 
     () => addPngDpiMetadata(new Blob([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])]), 300),
     /struktur IHDR, IDAT, atau IEND/
   )
+})
+
+test('3D garment surface extractor builds front, back, and sleeve print meshes with UVs in [0, 1]', () => {
+  const torso = new THREE.BoxGeometry(1.0, 1.5, 0.36, 6, 8, 2)
+  const leftSleeve = new THREE.BoxGeometry(0.45, 0.55, 0.3, 4, 4, 2)
+  leftSleeve.translate(0.7, 0.35, 0)
+  const rightSleeve = new THREE.BoxGeometry(0.45, 0.55, 0.3, 4, 4, 2)
+  rightSleeve.translate(-0.7, 0.35, 0)
+
+  const merged = mergeGeometriesToIndexed([torso, leftSleeve, rightSleeve])
+  merged.computeBoundingBox()
+
+  const { printMeshes, surfaceMapping } = buildExactGarmentSurfaceMeshes(
+    merged,
+    merged.boundingBox
+  )
+
+  for (const meshKey of ['Print_Front', 'Print_Back', 'Print_LeftSleeve', 'Print_RightSleeve']) {
+    const geom = printMeshes[meshKey]
+    assert.ok(geom, `${meshKey} should be generated`)
+    assert.ok(geom.index.count >= 6, `${meshKey} should contain triangles`)
+
+    const uv = geom.attributes.uv
+    for (let i = 0; i < uv.count; i++) {
+      const u = uv.getX(i)
+      const v = uv.getY(i)
+      assert.ok(u >= 0 && u <= 1, `${meshKey} u out of bounds: ${u}`)
+      assert.ok(v >= 0 && v <= 1, `${meshKey} v out of bounds: ${v}`)
+    }
+  }
+
+  assert.ok(surfaceMapping.silhouettes.front.length >= 6)
+  assert.ok(surfaceMapping.silhouettes.back.length >= 6)
+  assert.ok(surfaceMapping.aspectRatios.front > 0)
 })

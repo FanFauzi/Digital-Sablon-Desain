@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\DesignObject;
 use App\Models\Project;
 use App\Models\ShirtVariant;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class ProjectController extends Controller
@@ -56,15 +59,19 @@ class ProjectController extends Controller
             $validated['editor_state']
         );
 
-        $project = $request->user()->projects()->create([
-            'shirt_variant_id' => $validated['shirt_variant_id'] ?? null,
-            'name' => trim($validated['name']),
-            'status' => 'draft',
-            'canvas_config' => $validated['canvas_config'],
-            'editor_state' => $editorState,
-        ]);
+        $project = DB::transaction(function () use ($request, $validated, $editorState) {
+            $created = $request->user()->projects()->create([
+                'shirt_variant_id' => $validated['shirt_variant_id'] ?? null,
+                'name' => trim($validated['name']),
+                'status' => 'draft',
+                'canvas_config' => $validated['canvas_config'],
+                'editor_state' => $editorState,
+            ]);
 
-        $this->syncDesignObjects($project, $editorState);
+            $this->syncDesignObjects($created, $editorState);
+
+            return $created;
+        });
 
         return response()->json([
             'success' => true,
@@ -89,14 +96,24 @@ class ProjectController extends Controller
             $validated['editor_state']
         );
 
-        $record->update([
-            'shirt_variant_id' => $validated['shirt_variant_id'] ?? null,
-            'name' => trim($validated['name']),
-            'canvas_config' => $validated['canvas_config'],
-            'editor_state' => $editorState,
-        ]);
+        $previousAssetIds = $record->designObjects()
+            ->whereNotNull('uploaded_asset_id')
+            ->pluck('uploaded_asset_id')
+            ->unique()
+            ->all();
 
-        $this->syncDesignObjects($record, $editorState);
+        DB::transaction(function () use ($record, $validated, $editorState) {
+            $record->update([
+                'shirt_variant_id' => $validated['shirt_variant_id'] ?? null,
+                'name' => trim($validated['name']),
+                'canvas_config' => $validated['canvas_config'],
+                'editor_state' => $editorState,
+            ]);
+
+            $this->syncDesignObjects($record, $editorState);
+        });
+
+        $this->cleanupOrphanedAssets($request->user(), $previousAssetIds);
 
         return response()->json([
             'success' => true,
@@ -115,7 +132,17 @@ class ProjectController extends Controller
     public function destroy(Request $request, int $project): JsonResponse
     {
         $record = $request->user()->projects()->findOrFail($project);
-        $record->delete();
+        $previousAssetIds = $record->designObjects()
+            ->whereNotNull('uploaded_asset_id')
+            ->pluck('uploaded_asset_id')
+            ->unique()
+            ->all();
+
+        DB::transaction(function () use ($record) {
+            $record->delete();
+        });
+
+        $this->cleanupOrphanedAssets($request->user(), $previousAssetIds);
 
         return response()->json([
             'success' => true,
@@ -326,6 +353,9 @@ class ProjectController extends Controller
             $sideGroups[$activeSide] = $editorState['objects'];
         }
 
+        $now = now();
+        $rows = [];
+
         foreach ($sideGroups as $side => $objects) {
             foreach ($objects as $index => $object) {
                 if (! is_array($object)) {
@@ -342,7 +372,8 @@ class ProjectController extends Controller
                 $rawWidth = is_numeric($object['width'] ?? null) ? (float) $object['width'] : 100.0;
                 $rawHeight = is_numeric($object['height'] ?? null) ? (float) $object['height'] : 100.0;
 
-                $project->designObjects()->create([
+                $rows[] = [
+                    'project_id' => $project->id,
                     'uploaded_asset_id' => $assetId,
                     'object_type' => substr($type, 0, 50),
                     'object_name' => substr((string) ($object['editorName'] ?? ucfirst($type) . ' ' . ($index + 1)), 0, 255),
@@ -354,7 +385,7 @@ class ProjectController extends Controller
                     'scale_x' => round($scaleX, 3),
                     'scale_y' => round($scaleY, 3),
                     'layer_order' => (int) $index,
-                    'properties' => [
+                    'properties' => json_encode([
                         'side' => $side,
                         'editor_id' => $object['editorId'] ?? null,
                         'text' => $object['text'] ?? null,
@@ -362,9 +393,40 @@ class ProjectController extends Controller
                         'font_size' => $object['fontSize'] ?? null,
                         'font_weight' => $object['fontWeight'] ?? null,
                         'fill' => $object['fill'] ?? null,
-                    ],
-                ]);
+                    ]),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
+        }
+
+        if ($rows !== []) {
+            DesignObject::insert($rows);
+        }
+    }
+
+    private function cleanupOrphanedAssets(User $user, array $candidateAssetIds): void
+    {
+        if ($candidateAssetIds === []) {
+            return;
+        }
+
+        $stillUsedIds = DesignObject::query()
+            ->whereIn('uploaded_asset_id', $candidateAssetIds)
+            ->pluck('uploaded_asset_id')
+            ->all();
+
+        $orphanIds = array_values(array_diff($candidateAssetIds, $stillUsedIds));
+        if ($orphanIds === []) {
+            return;
+        }
+
+        $orphans = $user->uploadedAssets()->whereIn('id', $orphanIds)->get();
+        foreach ($orphans as $asset) {
+            if ($asset->file_path && Storage::disk('local')->exists($asset->file_path)) {
+                Storage::disk('local')->delete($asset->file_path);
+            }
+            $asset->delete();
         }
     }
 }

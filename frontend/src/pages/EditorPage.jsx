@@ -17,7 +17,7 @@ import EditorToolbar from '../features/editor/components/EditorToolbar'
 import PropertiesPanel from '../features/editor/components/PropertiesPanel'
 import LayerPanel from '../features/editor/components/LayerPanel'
 import AIAnalysisPanel from '../features/editor/components/AIAnalysisPanel'
-import ShirtPreview3D from '../features/editor/components/ShirtPreview3D'
+import ShirtScene from '../features/configurator/components-3d/ShirtScene'
 import Sidebar from '../features/configurator/components/Sidebar'
 import { useConfiguratorStore } from '../features/configurator/store/configuratorStore'
 
@@ -557,16 +557,18 @@ export default function EditorPage() {
                 </div>
               </div>
 
-              <ShirtPreview3D
-                color={selectedColor}
-                side={selectedSide}
-                productType={shirt?.type || garmentStyle}
-                designPreview={editor.designPreview}
-                designPreviewVersion={editor.designPreviewVersion}
-                sidePreviews={editor.sidePreviews}
-                onSceneReady={handleSceneReady}
-                onSelectSide={handleSideChange}
-              />
+              <div className="shirt-preview-canvas">
+                <ShirtScene
+                  color={selectedColor}
+                  activeSide={selectedSide}
+                  productType={shirt?.type || garmentStyle}
+                  designPreview={editor.designPreview}
+                  designPreviewVersion={editor.designPreviewVersion}
+                  sidePreviews={editor.sidePreviews || {}}
+                  onSceneReady={handleSceneReady}
+                  onSelectSide={handleSideChange}
+                />
+              </div>
             </div>
           )}
 

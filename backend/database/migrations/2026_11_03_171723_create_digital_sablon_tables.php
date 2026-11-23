@@ -136,17 +136,6 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('tryon_sessions', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('project_id')
-                ->constrained()
-                ->cascadeOnDelete();
-            $table->string('photo_path')->nullable();
-            $table->string('result_path')->nullable();
-            $table->string('processing_status')->default('pending');
-            $table->timestamps();
-        });
-
         Schema::create('export_files', function (Blueprint $table) {
             $table->id();
             $table->foreignId('project_id')
@@ -167,7 +156,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('export_files');
-        Schema::dropIfExists('tryon_sessions');
         Schema::dropIfExists('ai_recommendations');
         Schema::dropIfExists('ai_analysis_runs');
         Schema::dropIfExists('design_objects');

@@ -3,14 +3,18 @@ import {
   Canvas,
   FabricImage,
   IText,
-  Polygon,
-  Rect,
 } from 'fabric'
 
 import { EDITOR_CONFIG } from '../utils/editorConfig'
 import { getPlacementFromPreset } from '../utils/placementUtils'
 import { createAnalysisCacheKey } from '../utils/analysisCacheKey'
-import { addPngDpiMetadata } from '../utils/pngDpiMetadata'
+import {
+  fitPrintAreaToPhysicalRatio,
+  renderHydratedSnapshotPreview,
+  sendAllPrintBoundariesToBack,
+  syncPrintBoundaryGuides,
+} from '../utils/canvasGuides'
+import { exportCanvasDesignToPng } from '../utils/printExportService'
 import {
   PRINT_PLACEMENT_PRESETS,
   useConfiguratorStore,
@@ -22,6 +26,7 @@ import {
   dataUrlToBlob,
   extractAssetId,
   fetchDesignAssetObjectUrl,
+  isCachedAssetObjectUrl,
   uploadDesignAsset,
 } from '../../../services/assetService'
 
@@ -31,165 +36,6 @@ const SERIALIZED_OBJECT_PROPS = [
   'uploadedAssetId',
   'assetUrl',
 ]
-
-const DEFAULT_TSHIRT_SILHOUETTE = [
-  { u: 0.36, v: 0.02 },
-  { u: 0.50, v: 0.05 },
-  { u: 0.64, v: 0.02 },
-  { u: 0.82, v: 0.08 },
-  { u: 0.98, v: 0.24 },
-  { u: 0.88, v: 0.44 },
-  { u: 0.74, v: 0.36 },
-  { u: 0.74, v: 0.97 },
-  { u: 0.26, v: 0.97 },
-  { u: 0.26, v: 0.36 },
-  { u: 0.12, v: 0.44 },
-  { u: 0.02, v: 0.24 },
-  { u: 0.18, v: 0.08 },
-]
-
-const DEFAULT_SLEEVE_SILHOUETTE = [
-  { u: 0.18, v: 0.04 },
-  { u: 0.82, v: 0.04 },
-  { u: 0.94, v: 0.94 },
-  { u: 0.06, v: 0.94 },
-]
-
-function syncPrintBoundaryGuides(
-  canvas,
-  printArea = EDITOR_CONFIG.printArea,
-  side = 'front'
-) {
-  if (!canvas) return
-
-  const existingGuides = canvas
-    .getObjects()
-    .filter((object) => object.isPrintBoundary)
-  existingGuides.forEach((guide) => canvas.remove(guide))
-
-  const guides = []
-
-  // 1. Bingkai penuh seluruh permukaan 3D model (Full Surface Boundary)
-  const outerFrame = new Rect({
-    left: printArea.left,
-    top: printArea.top,
-    width: printArea.width,
-    height: printArea.height,
-    originX: 'left',
-    originY: 'top',
-    fill: 'rgba(0, 0, 0, 0)',
-    stroke: '#cbd5e1',
-    strokeWidth: 2,
-    strokeDashArray: [8, 6],
-    selectable: false,
-    evented: false,
-    excludeFromExport: true,
-  })
-  outerFrame.isPrintBoundary = true
-  guides.push(outerFrame)
-
-  // 2. Kontur siluet 2D pakaian asli dari model 3D agar pengguna bisa menempatkan gambar di seluruh permukaan
-  const storeSilhouettes =
-    useConfiguratorStore.getState().surfaceMapping?.silhouettes || {}
-  const rawSilhouette =
-    storeSilhouettes[side] && storeSilhouettes[side].length >= 6
-      ? storeSilhouettes[side]
-      : side === 'left_sleeve' || side === 'right_sleeve'
-        ? DEFAULT_SLEEVE_SILHOUETTE
-        : DEFAULT_TSHIRT_SILHOUETTE
-
-  const polygonPoints = rawSilhouette.map((pt) => ({
-    x: printArea.left + pt.u * printArea.width,
-    y: printArea.top + pt.v * printArea.height,
-  }))
-
-  const silhouettePolygon = new Polygon(polygonPoints, {
-    fill: 'rgba(241, 245, 249, 0.45)',
-    stroke: '#64748b',
-    strokeWidth: 2.5,
-    strokeDashArray: [10, 6],
-    selectable: false,
-    evented: false,
-    excludeFromExport: true,
-    objectCaching: false,
-  })
-  silhouettePolygon.isPrintBoundary = true
-  guides.push(silhouettePolygon)
-
-  // 3. Panduan bantu area tengah dada/punggung (opsional visual, tidak membatasi gerak objek)
-  if (side === 'front' || side === 'back') {
-    const chestGuide = new Rect({
-      left: printArea.left + printArea.width * 0.27,
-      top: printArea.top + printArea.height * 0.16,
-      width: printArea.width * 0.46,
-      height: printArea.height * 0.72,
-      originX: 'left',
-      originY: 'top',
-      fill: 'rgba(0, 0, 0, 0)',
-      stroke: '#94a3b8',
-      strokeWidth: 1.5,
-      strokeDashArray: [6, 6],
-      selectable: false,
-      evented: false,
-      excludeFromExport: true,
-    })
-    chestGuide.isPrintBoundary = true
-    guides.push(chestGuide)
-  }
-
-  guides.forEach((guide) => {
-    canvas.add(guide)
-  })
-  // Urutkan agar seluruh panduan berada di lapisan paling belakang
-  for (let i = guides.length - 1; i >= 0; i--) {
-    canvas.sendObjectToBack(guides[i])
-  }
-}
-
-
-function fitPrintAreaToPhysicalRatio(
-  physicalWidthCm,
-  physicalHeightCm,
-  side = 'front'
-) {
-  const base = EDITOR_CONFIG.printArea
-  const storeRatios =
-    useConfiguratorStore.getState().surfaceMapping?.aspectRatios || {}
-  const modelRatio = Number(storeRatios[side])
-
-  const widthCm = Number(physicalWidthCm)
-  const heightCm = Number(physicalHeightCm)
-
-  const targetRatio =
-    Number.isFinite(modelRatio) && modelRatio > 0.25 && modelRatio < 2.5
-      ? modelRatio
-      : Number.isFinite(widthCm) &&
-          Number.isFinite(heightCm) &&
-          widthCm > 0 &&
-          heightCm > 0
-        ? widthCm / heightCm
-        : base.width / base.height
-
-  const maxRatio = base.width / base.height
-
-  let width
-  let height
-
-  if (targetRatio >= maxRatio) {
-    width = base.width
-    height = width / targetRatio
-  } else {
-    height = base.height
-    width = height * targetRatio
-  }
-
-  return {
-    left: Math.round(base.left + (base.width - width) / 2),
-    top: Math.round(base.top + (base.height - height) / 2),
-    width: Math.round(width),
-    height: Math.round(height),
-  }
-}
 
 async function imageElementToBlob(element) {
   const width = element.naturalWidth || element.width
@@ -238,8 +84,21 @@ export default function useDesignEditor(canvasElement) {
   const isSwitchingSideRef = useRef(false)
   const imageAssetsRef = useRef(new Map())
   const historyRef = useRef({ past: [], future: [], isRestoring: false })
+  const previewDebounceTimerRef = useRef(null)
   const [canUndo, setCanUndo] = useState(false)
   const [canRedo, setCanRedo] = useState(false)
+
+  const releaseUnsharedObjectUrls = useCallback(() => {
+    for (const meta of imageAssetsRef.current.values()) {
+      if (
+        meta?.objectUrl?.startsWith('blob:') &&
+        !isCachedAssetObjectUrl(meta.objectUrl)
+      ) {
+        URL.revokeObjectURL(meta.objectUrl)
+      }
+    }
+    imageAssetsRef.current.clear()
+  }, [])
 
   const [selectedObject, setSelectedObject] = useState(null)
   const [layers, setLayers] = useState([])
@@ -377,6 +236,17 @@ export default function useDesignEditor(canvasElement) {
     setCanRedo(false)
   }, [])
 
+  const schedulePreviewAndHistory = useCallback(() => {
+    if (previewDebounceTimerRef.current) {
+      window.clearTimeout(previewDebounceTimerRef.current)
+    }
+    previewDebounceTimerRef.current = window.setTimeout(() => {
+      previewDebounceTimerRef.current = null
+      refreshDesignPreview()
+      recordHistorySnapshot()
+    }, 90)
+  }, [recordHistorySnapshot, refreshDesignPreview])
+
   useEffect(() => {
     if (!canvasElement.current) return
 
@@ -439,8 +309,7 @@ export default function useDesignEditor(canvasElement) {
         syncSelectedObject(object)
       }
       refreshLayers()
-      refreshDesignPreview()
-      recordHistorySnapshot()
+      schedulePreviewAndHistory()
     }
 
     canvas.on('selection:created', handleSelection)
@@ -454,13 +323,16 @@ export default function useDesignEditor(canvasElement) {
     canvas.on('object:added', handleObjectAddedOrRemoved)
     canvas.on('object:removed', handleObjectAddedOrRemoved)
     canvas.on('text:changed', handleTextChanged)
-    canvas.on('text:editing:exited', handleTextChanged)
+    canvas.on('text:editing:exited', handleObjectModified)
 
     return () => {
+      if (previewDebounceTimerRef.current) {
+        window.clearTimeout(previewDebounceTimerRef.current)
+      }
       canvas.dispose()
       canvasRef.current = null
     }
-  }, [canvasElement, recordHistorySnapshot, refreshLayers, refreshDesignPreview, syncSelectedObject])
+  }, [canvasElement, recordHistorySnapshot, refreshLayers, refreshDesignPreview, schedulePreviewAndHistory, syncSelectedObject])
 
   const uploadImage = useCallback(async (file) => {
     const canvas = canvasRef.current
@@ -627,13 +499,8 @@ export default function useDesignEditor(canvasElement) {
       canvas.sendObjectBackwards(object)
     }
 
-    // Area cetak harus selalu berada di belakang seluruh objek desain.
-    const printBoundary = canvas.getObjects()
-      .find((item) => item.isPrintBoundary)
-
-    if (printBoundary) {
-      canvas.sendObjectToBack(printBoundary)
-    }
+    // Seluruh panduan area cetak harus selalu berada di belakang objek desain.
+    sendAllPrintBoundariesToBack(canvas)
 
     canvas.setActiveObject(object)
     canvas.requestRenderAll()
@@ -676,8 +543,7 @@ export default function useDesignEditor(canvasElement) {
       active.setCoords()
       canvas.requestRenderAll()
       syncSelectedObject(active)
-      refreshDesignPreview()
-      recordHistorySnapshot()
+      schedulePreviewAndHistory()
       return
     }
 
@@ -710,9 +576,8 @@ export default function useDesignEditor(canvasElement) {
     active.setCoords()
     canvas.requestRenderAll()
     syncSelectedObject(active)
-    refreshDesignPreview()
-    recordHistorySnapshot()
-  }, [recordHistorySnapshot, refreshDesignPreview, refreshLayers, syncSelectedObject])
+    schedulePreviewAndHistory()
+  }, [refreshLayers, schedulePreviewAndHistory, syncSelectedObject])
 
   const setPrintArea = useCallback((printAreaData) => {
     const canvas = canvasRef.current
@@ -1090,7 +955,7 @@ export default function useDesignEditor(canvasElement) {
 
     // Cache lokal per editorId tidak boleh membawa gambar dari proyek yang
     // sebelumnya dibuka, terutama ketika dua proyek memiliki editorId yang sama.
-    imageAssetsRef.current.clear()
+    releaseUnsharedObjectUrls()
     analysisCacheRef.current.clear()
     lastAnalyzedObjectIdRef.current = null
     setAnalysis(null)
@@ -1111,6 +976,23 @@ export default function useDesignEditor(canvasElement) {
         right_sleeve: snapshot.sides.right_sleeve || null,
       }
       activeSideRef.current = requestedSide
+
+      // Render preview 3D untuk seluruh sisi non-aktif yang memiliki objek desain
+      // agar model 3D langsung menampilkan sablon lengkap di keempat sisi.
+      const nonActiveSides = validSides.filter((s) => s !== requestedSide)
+      const hydratedEntries = await Promise.all(
+        nonActiveSides.map(async (side) => {
+          const rawSideSnapshot = sideSnapshotsRef.current[side]
+          if (!rawSideSnapshot?.objects?.length) return [side, null]
+          const hydrated = await hydrateSnapshotForCanvas(rawSideSnapshot)
+          const previewUrl = await renderHydratedSnapshotPreview(hydrated, side)
+          return [side, previewUrl]
+        })
+      )
+      setSidePreviews((prev) => ({
+        ...prev,
+        ...Object.fromEntries(hydratedEntries),
+      }))
     } else {
       sideSnapshotsRef.current = {
         front: null,
@@ -1123,7 +1005,7 @@ export default function useDesignEditor(canvasElement) {
     }
 
     await applyCanvasSnapshot(sideSnapshotsRef.current[activeSideRef.current])
-  }, [applyCanvasSnapshot])
+  }, [applyCanvasSnapshot, hydrateSnapshotForCanvas, releaseUnsharedObjectUrls])
 
   const switchDesignSide = useCallback(async (nextSide, printAreaData) => {
     const validSides = ['front', 'back', 'left_sleeve', 'right_sleeve']
@@ -1174,6 +1056,7 @@ export default function useDesignEditor(canvasElement) {
   }, [applyCanvasSnapshot, recordHistorySnapshot, serializeCurrentCanvas, setPrintArea])
 
   const resetSideDesigns = useCallback(async (frontPrintArea) => {
+    releaseUnsharedObjectUrls()
     sideSnapshotsRef.current = {
       front: null,
       back: null,
@@ -1197,7 +1080,7 @@ export default function useDesignEditor(canvasElement) {
 
     if (frontPrintArea) setPrintArea(frontPrintArea)
     recordHistorySnapshot()
-  }, [applyCanvasSnapshot, recordHistorySnapshot, setPrintArea])
+  }, [applyCanvasSnapshot, recordHistorySnapshot, releaseUnsharedObjectUrls, setPrintArea])
 
   const undo = useCallback(async () => {
     const past = historyRef.current.past
@@ -1467,154 +1350,7 @@ export default function useDesignEditor(canvasElement) {
   }, [applyRecommendedPlacement, syncSelectedObject, setAnalysis, setAnalysisError, setIsAnalyzing])
 
   const exportDesign = useCallback(async (options = {}) => {
-    const canvas = canvasRef.current
-
-    if (!canvas) {
-      throw new Error('Kanvas desain belum siap.')
-    }
-
-    const { printArea, shirtName = 'desain', side = 'front', projectId = null } = options
-    const physicalWidthCm = Number(printArea?.physical_width_cm)
-    const physicalHeightCm = Number(printArea?.physical_height_cm)
-    const dpi = Number(printArea?.dpi) || 300
-
-    if (
-      !Number.isFinite(physicalWidthCm) ||
-      !Number.isFinite(physicalHeightCm) ||
-      physicalWidthCm <= 0 ||
-      physicalHeightCm <= 0
-    ) {
-      throw new Error('Informasi ukuran fisik area cetak belum tersedia untuk produk ini.')
-    }
-
-    if (!Number.isFinite(dpi) || dpi < 72 || dpi > 600) {
-      throw new Error('DPI ekspor harus berada di antara 72 dan 600.')
-    }
-
-    const designObjects = canvas.getObjects().filter((object) => !object.isPrintBoundary)
-
-    if (designObjects.length === 0) {
-      throw new Error('Tambahkan gambar atau teks sebelum mengekspor desain.')
-    }
-
-    const { left, top, width, height } = printAreaRef.current
-    const pixelWidth = Math.round((physicalWidthCm / 2.54) * dpi)
-    const pixelHeight = Math.round((physicalHeightCm / 2.54) * dpi)
-    const totalPixels = pixelWidth * pixelHeight
-
-    // Hindari alokasi canvas yang terlalu besar dan berisiko membuat tab browser kehabisan memori.
-    if (pixelWidth > 10000 || pixelHeight > 10000 || totalPixels > 40000000) {
-      throw new Error(
-        'Resolusi ekspor terlalu besar untuk browser ini. Turunkan DPI atau kurangi ukuran fisik area cetak.'
-      )
-    }
-
-    const clippingWarnings = designObjects.filter((object) => {
-      const bounds = object.getBoundingRect()
-
-      return (
-        bounds.left < left ||
-        bounds.top < top ||
-        bounds.left + bounds.width > left + width ||
-        bounds.top + bounds.height > top + height
-      )
-    })
-
-    const previousBackground = canvas.backgroundColor
-    const printBoundaries = canvas.getObjects().filter((object) => object.isPrintBoundary)
-
-    try {
-      canvas.backgroundColor = ''
-      printBoundaries.forEach((boundary) => {
-        boundary.visible = false
-      })
-      canvas.requestRenderAll()
-
-      // Gunakan skala seragam berdasarkan lebar fisik; area cetak telah
-      // disesuaikan ke rasio fisik agar gambar tidak tertarik atau gepeng.
-      const multiplier = pixelWidth / width
-      const croppedDataUrl = canvas.toDataURL({
-        format: 'png',
-        left,
-        top,
-        width,
-        height,
-        multiplier,
-        enableRetinaScaling: false,
-      })
-
-      const sourceImage = new Image()
-      sourceImage.src = croppedDataUrl
-      await sourceImage.decode()
-
-      const outputCanvas = document.createElement('canvas')
-      outputCanvas.width = pixelWidth
-      outputCanvas.height = pixelHeight
-
-      const context = outputCanvas.getContext('2d')
-      if (!context) {
-        throw new Error('Browser tidak dapat menyiapkan kanvas ekspor.')
-      }
-
-      context.clearRect(0, 0, pixelWidth, pixelHeight)
-      context.drawImage(sourceImage, 0, 0, pixelWidth, pixelHeight)
-
-      const renderedBlob = await new Promise((resolve, reject) => {
-        outputCanvas.toBlob((blob) => {
-          if (blob) resolve(blob)
-          else reject(new Error('Browser gagal membuat file PNG.'))
-        }, 'image/png')
-      })
-
-      const finalBlob = await addPngDpiMetadata(renderedBlob, dpi)
-      const safeName = String(shirtName)
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'desain'
-      const fileName = `digital-sablon-${safeName}-${side}-${dpi}dpi-${Date.now()}.png`
-      const objectUrl = URL.createObjectURL(finalBlob)
-
-      const link = document.createElement('a')
-      link.href = objectUrl
-      link.download = fileName
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
-
-      const numericProjectId = Number(projectId)
-      if (Number.isInteger(numericProjectId) && numericProjectId > 0) {
-        api
-          .post(`/projects/${numericProjectId}/exports`, {
-            file_name: fileName,
-            format: 'png',
-            width_cm: physicalWidthCm,
-            height_cm: physicalHeightCm,
-            dpi,
-            pixel_width: pixelWidth,
-            pixel_height: pixelHeight,
-          })
-          .catch(() => {
-            // Pencatatan riwayat ekspor bersifat non-blocking.
-          })
-      }
-
-      return {
-        fileName,
-        pixelWidth,
-        pixelHeight,
-        physicalWidthCm,
-        physicalHeightCm,
-        dpi,
-        warningCount: clippingWarnings.length,
-      }
-    } finally {
-      printBoundaries.forEach((boundary) => {
-        boundary.visible = true
-      })
-      canvas.backgroundColor = previousBackground
-      canvas.requestRenderAll()
-    }
+    return exportCanvasDesignToPng(canvasRef.current, printAreaRef.current, options)
   }, [])
 
   const resizeCanvas = useCallback((displayWidth) => {

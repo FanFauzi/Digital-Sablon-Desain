@@ -72,7 +72,7 @@ function GarmentModel({ modelPath }) {
       scale,
       position: [-center.x * scale, -center.y * scale, -center.z * scale],
     }
-  }, [scene])
+  }, [modelPath, scene])
 
   return (
     <group position={normalized.position} scale={normalized.scale}>

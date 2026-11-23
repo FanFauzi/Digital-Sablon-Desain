@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useCallback, useEffect, useState, useMemo } from 'react'
 import { getShirts } from '../services/shirtService'
 import ProductCard from '../components/ProductCard'
 import { Search, RefreshCw, AlertCircle } from 'lucide-react'
@@ -56,51 +56,38 @@ export default function CatalogPage() {
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
 
-  useEffect(() => {
-    let isMounted = true
-
+  const fetchCatalogProducts = useCallback((isMountedCheck = () => true) => {
     getShirts()
       .then((data) => {
-        if (!isMounted) return
-        if (Array.isArray(data) && data.length > 0) {
-          setProducts(filterCatalogProducts(data))
-        } else {
-          setProducts(FALLBACK_PRODUCTS)
-        }
-        setLoading(false)
+        if (!isMountedCheck()) return
+        const filtered = Array.isArray(data) && data.length > 0
+          ? filterCatalogProducts(data)
+          : FALLBACK_PRODUCTS
+        setProducts(filtered)
       })
       .catch((err) => {
-        if (!isMounted) return
-        console.warn('API error, loading fallback atelier catalog:', err)
-        setProducts(FALLBACK_PRODUCTS)
-        setError('Koneksi ke backend server belum aktif. Menampilkan koleksi offline atelier.')
-        setLoading(false)
-      })
-
-    return () => {
-      isMounted = false
-    }
-  }, [])
-
-  const reloadProducts = () => {
-    setLoading(true)
-    setError('')
-    getShirts()
-      .then((data) => {
-        if (Array.isArray(data) && data.length > 0) {
-          setProducts(filterCatalogProducts(data))
-        } else {
-          setProducts(FALLBACK_PRODUCTS)
-        }
-      })
-      .catch((err) => {
+        if (!isMountedCheck()) return
         console.warn('API error, loading fallback atelier catalog:', err)
         setProducts(FALLBACK_PRODUCTS)
         setError('Koneksi ke backend server belum aktif. Menampilkan koleksi offline atelier.')
       })
       .finally(() => {
-        setLoading(false)
+        if (isMountedCheck()) setLoading(false)
       })
+  }, [])
+
+  useEffect(() => {
+    let isMounted = true
+    fetchCatalogProducts(() => isMounted)
+    return () => {
+      isMounted = false
+    }
+  }, [fetchCatalogProducts])
+
+  const reloadProducts = () => {
+    setLoading(true)
+    setError('')
+    fetchCatalogProducts()
   }
 
   const filteredProducts = useMemo(() => {

@@ -103,7 +103,7 @@ class DesignAnalysisController extends Controller
         set_time_limit(120);
 
         $validated = $request->validate([
-            'image' => ['required', 'file', 'image', 'mimes:png,jpg,jpeg,webp', 'max:10240'],
+            'image' => ['required', 'file', 'image', 'mimes:png,jpg,jpeg,webp', 'max:15360'],
             'shirt_type' => ['nullable', 'string', 'max:40'],
             'current_side' => ['nullable', 'string', 'in:front,back,left_sleeve,right_sleeve'],
             'current_color' => ['nullable', 'string', 'max:32'],

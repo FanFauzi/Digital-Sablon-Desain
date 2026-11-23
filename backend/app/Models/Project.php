@@ -45,11 +45,6 @@ class Project extends Model
         return $this->hasMany(AiAnalysisRun::class);
     }
 
-    public function tryonSessions(): HasMany
-    {
-        return $this->hasMany(TryonSession::class);
-    }
-
     public function exportFiles(): HasMany
     {
         return $this->hasMany(ExportFile::class);

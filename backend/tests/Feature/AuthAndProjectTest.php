@@ -324,6 +324,9 @@ class AuthAndProjectTest extends TestCase
         $this->assertDatabaseMissing('projects', [
             'id' => $projectId,
         ]);
+        $this->assertDatabaseMissing('uploaded_assets', [
+            'id' => $assetId,
+        ]);
     }
 
     public function test_project_save_automatically_extracts_legacy_base64_images_to_file_storage(): void

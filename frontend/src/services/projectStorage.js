@@ -59,25 +59,6 @@ export async function getSavedProjects(shirtId) {
   })
 }
 
-export async function saveLocalProject(project) {
-  const database = await openDatabase()
-  const record = {
-    ...project,
-    id: project.id || crypto.randomUUID(),
-    shirtId: String(project.shirtId),
-    updatedAt: new Date().toISOString(),
-  }
-
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(PROJECT_STORE, 'readwrite')
-    transaction.objectStore(PROJECT_STORE).put(record)
-
-    transaction.oncomplete = () => resolve(record)
-    transaction.onerror = () => reject(transaction.error || new Error('Gagal menyimpan proyek.'))
-    transaction.onabort = () => reject(transaction.error || new Error('Penyimpanan proyek dibatalkan.'))
-  })
-}
-
 export async function deleteLocalProject(projectId) {
   const database = await openDatabase()
 

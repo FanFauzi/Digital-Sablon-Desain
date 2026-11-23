@@ -2,6 +2,7 @@ import * as THREE from 'three'
 
 const fabricTextureCache = new Map()
 const acidWashTextureCache = new Map()
+const MAX_ACID_WASH_CACHE_ENTRIES = 6
 
 /**
  * Menghasilkan bump/normal texture prosedural untuk serat kain (Cotton, Combed, Polyester, Fleece).
@@ -100,6 +101,13 @@ export function getAcidWashTexture(baseColorHex = '#121212', intensity = 0.45, s
   texture.wrapT = THREE.RepeatWrapping
   texture.repeat.set(1, 1)
   texture.needsUpdate = true
+
+  if (acidWashTextureCache.size >= MAX_ACID_WASH_CACHE_ENTRIES) {
+    const oldestKey = acidWashTextureCache.keys().next().value
+    const oldestTex = acidWashTextureCache.get(oldestKey)
+    oldestTex?.dispose?.()
+    acidWashTextureCache.delete(oldestKey)
+  }
 
   acidWashTextureCache.set(cacheKey, texture)
   return texture

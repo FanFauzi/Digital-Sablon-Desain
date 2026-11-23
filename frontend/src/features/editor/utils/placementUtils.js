@@ -6,7 +6,7 @@ export function getPlacementFromPreset(placementZone, presets) {
   }
 
   return {
-    area: preset.side,
+    area: preset.side || preset.label,
     position_code: preset.code || preset.id,
     position_x_percent: preset.position_x_percent,
     position_y_percent: preset.position_y_percent,

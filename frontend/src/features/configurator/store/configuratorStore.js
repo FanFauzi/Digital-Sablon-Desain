@@ -131,8 +131,6 @@ export const PRINT_PLACEMENT_PRESETS = [
   },
 ]
 
-export const PRINT_ZONE_PRESETS = PRINT_PLACEMENT_PRESETS
-
 export const FABRIC_TEXTURES = [
   { id: 'cotton', name: 'Cotton Standard', label: 'Cotton Standard', roughness: 0.85, bumpScale: 0.018, weaveScale: 24 },
   { id: 'cotton_combed', name: 'Cotton Combed 30s', label: 'Cotton Combed 30s', roughness: 0.78, bumpScale: 0.012, weaveScale: 34 },
@@ -142,7 +140,6 @@ export const FABRIC_TEXTURES = [
 
 const DEFAULT_MATERIAL_EFFECTS = {
   fabricType: 'cotton_combed',
-  customFabricTextureUrl: null,
   acidWash: {
     enabled: false,
     intensity: 0.45,
@@ -163,10 +160,9 @@ const DEFAULT_MATERIAL_EFFECTS = {
 }
 
 const DEFAULT_EXPORT_CONFIG = {
-  format: 'png', // 'png' | 'jpg' | 'glb'
+  format: 'png', // 'png' | 'jpg' | 'glb' | 'webm'
   resolution: '1024x1024', // '1024x1024' | '1920x1080' | '2048x2048'
   transparentBg: false,
-  transparentBackground: false,
   cameraView: 'current',
   quality: 0.95,
   isExporting: false,
@@ -231,25 +227,6 @@ export const useConfiguratorStore = create((set) => ({
       },
     })),
 
-  setCustomFabricTextureUrl: (customFabricTextureUrl) =>
-    set((state) => ({
-      materialEffects: {
-        ...state.materialEffects,
-        customFabricTextureUrl,
-      },
-    })),
-
-  setAcidWash: (patch) =>
-    set((state) => ({
-      materialEffects: {
-        ...state.materialEffects,
-        acidWash: {
-          ...state.materialEffects.acidWash,
-          ...patch,
-        },
-      },
-    })),
-
   updateAcidWash: (patch) =>
     set((state) => ({
       materialEffects: {
@@ -261,34 +238,12 @@ export const useConfiguratorStore = create((set) => ({
       },
     })),
 
-  setPuffPrint: (patch) =>
-    set((state) => ({
-      materialEffects: {
-        ...state.materialEffects,
-        puffPrint: {
-          ...state.materialEffects.puffPrint,
-          ...patch,
-        },
-      },
-    })),
-
   updatePuffPrint: (patch) =>
     set((state) => ({
       materialEffects: {
         ...state.materialEffects,
         puffPrint: {
           ...state.materialEffects.puffPrint,
-          ...patch,
-        },
-      },
-    })),
-
-  setLighting: (patch) =>
-    set((state) => ({
-      materialEffects: {
-        ...state.materialEffects,
-        lighting: {
-          ...state.materialEffects.lighting,
           ...patch,
         },
       },
@@ -308,14 +263,6 @@ export const useConfiguratorStore = create((set) => ({
   resetMaterialEffects: () =>
     set({ materialEffects: structuredClone(DEFAULT_MATERIAL_EFFECTS) }),
 
-  setExportConfig: (patch) =>
-    set((state) => ({
-      exportConfig: {
-        ...state.exportConfig,
-        ...patch,
-      },
-    })),
-
   updateExportConfig: (patch) =>
     set((state) => ({
       exportConfig: {
@@ -325,29 +272,6 @@ export const useConfiguratorStore = create((set) => ({
     })),
 
   restoreConfiguratorConfig: (savedConfig = {}) =>
-    set((state) => ({
-      garmentStyle: savedConfig.garment_style || state.garmentStyle,
-      materialEffects: savedConfig.material_effects
-        ? {
-            ...structuredClone(DEFAULT_MATERIAL_EFFECTS),
-            ...savedConfig.material_effects,
-            acidWash: {
-              ...DEFAULT_MATERIAL_EFFECTS.acidWash,
-              ...(savedConfig.material_effects.acidWash || {}),
-            },
-            puffPrint: {
-              ...DEFAULT_MATERIAL_EFFECTS.puffPrint,
-              ...(savedConfig.material_effects.puffPrint || {}),
-            },
-            lighting: {
-              ...DEFAULT_MATERIAL_EFFECTS.lighting,
-              ...(savedConfig.material_effects.lighting || {}),
-            },
-          }
-        : structuredClone(DEFAULT_MATERIAL_EFFECTS),
-    })),
-
-  restoreConfiguratorSettings: (savedConfig = {}) =>
     set((state) => ({
       garmentStyle: savedConfig.garment_style || state.garmentStyle,
       materialEffects: savedConfig.material_effects

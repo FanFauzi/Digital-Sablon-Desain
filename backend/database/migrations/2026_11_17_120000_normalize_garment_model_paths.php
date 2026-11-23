@@ -8,16 +8,12 @@ return new class extends Migration
     public function up(): void
     {
         DB::table('shirts')
-            ->where('model_3d_path', '/models/T SHIRT.fbx')
-            ->update(['model_3d_path' => '/models/tshirt-regular.glb']);
+            ->where('type', 'hoodie')
+            ->update(['model_3d_path' => '/models/hoodie.glb']);
 
         DB::table('shirts')
-            ->where('model_3d_path', '/models/t-shirt.fbx')
-            ->update(['model_3d_path' => '/models/tshirt-regular.glb']);
-
-        DB::table('shirts')
-            ->where('model_3d_path', '/models/oversized_t-shirt.glb')
-            ->update(['model_3d_path' => '/models/tshirt-oversized.glb']);
+            ->where('type', '!=', 'hoodie')
+            ->update(['model_3d_path' => '/models/Tshirt.glb']);
     }
 
     public function down(): void

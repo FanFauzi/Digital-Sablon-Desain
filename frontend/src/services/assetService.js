@@ -38,10 +38,23 @@ export function cacheAssetObjectUrl(assetId, objectUrl, blob = null) {
     return
   }
 
+  const prev = assetObjectUrlCache.get(normalizedId)
+  if (prev?.objectUrl && prev.objectUrl !== objectUrl) {
+    URL.revokeObjectURL(prev.objectUrl)
+  }
+
   assetObjectUrlCache.set(normalizedId, {
     objectUrl,
     blob,
   })
+}
+
+export function isCachedAssetObjectUrl(objectUrl) {
+  if (!objectUrl) return false
+  for (const entry of assetObjectUrlCache.values()) {
+    if (entry.objectUrl === objectUrl) return true
+  }
+  return false
 }
 
 export function dataUrlToBlob(dataUrl) {
