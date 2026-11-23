@@ -89,7 +89,11 @@ export default function HomePage() {
 
               <div className="hero-garment-stage">
                 <div style={{ position: 'absolute', inset: 0 }}>
-                  <GarmentModelPreview modelPath="/models/Tshirt.glb" />
+                  <GarmentModelPreview
+                    modelPath="/models/Tshirt.glb"
+                    eager
+                    label="Preview Kaos 3D"
+                  />
                 </div>
 
                 {/* Editorial Callout Badges */}
@@ -109,7 +113,12 @@ export default function HomePage() {
                   <strong>Kanvas T-Shirt Interaktif</strong>
                   <p>Unggah artwork atau tulis teks — langsung siap unduh tanpa daftar</p>
                 </div>
-                <Link to="/editor/1" className="hero-card-btn" title="Buka Studio 3D Sekarang">
+                <Link
+                  to="/editor/1"
+                  className="hero-card-btn"
+                  title="Buka Studio 3D Sekarang"
+                  aria-label="Buka Studio 3D Sekarang"
+                >
                   <ArrowUpRight size={18} />
                 </Link>
               </div>

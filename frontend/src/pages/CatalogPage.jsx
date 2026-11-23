@@ -146,6 +146,7 @@ export default function CatalogPage() {
             type="text"
             className="catalog-search-input"
             placeholder="Cari siluet pakaian..."
+            aria-label="Cari siluet pakaian"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />

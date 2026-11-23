@@ -30,7 +30,7 @@ export default function Navbar() {
       </div>
 
       {/* Desktop Main Navigation */}
-      <nav className="nav-links">
+      <nav className="nav-links" aria-label="Navigasi utama">
         <NavLink to="/" end className={({ isActive }) => (isActive ? 'active' : '')}>
           Beranda
         </NavLink>
@@ -108,7 +108,7 @@ export default function Navbar() {
               </button>
             </div>
 
-            <nav className="mobile-drawer-links">
+            <nav className="mobile-drawer-links" aria-label="Navigasi mobile">
               <NavLink to="/" end onClick={closeMenu}>
                 <span>01</span> Beranda
               </NavLink>

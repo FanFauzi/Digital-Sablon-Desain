@@ -1,191 +1,119 @@
-import { Component, Suspense, useEffect, useMemo, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
-import { OrbitControls, useGLTF } from '@react-three/drei'
-import * as THREE from 'three'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 
-const assetCheckCache = new Map()
+const GarmentModelCanvas = lazy(() => import('./GarmentModelCanvas'))
 
-function isModelResponse(response) {
-  if (!response.ok) return false
-  const contentType = (response.headers.get('content-type') || '').toLowerCase()
-  return !contentType.includes('text/html') && !contentType.includes('application/json')
-}
-
-function checkModelAsset(path) {
-  if (!assetCheckCache.has(path)) {
-    assetCheckCache.set(
-      path,
-      fetch(path, { method: 'HEAD', cache: 'force-cache' })
-        .then(isModelResponse)
-        .catch(() => false)
-    )
-  }
-  return assetCheckCache.get(path)
-}
-
-class PreviewErrorBoundary extends Component {
-  constructor(props) {
-    super(props)
-    this.state = { hasError: false }
-  }
-
-  static getDerivedStateFromError() {
-    return { hasError: true }
-  }
-
-  componentDidCatch(error) {
-    this.props.onError?.(error)
-  }
-
-  render() {
-    if (this.state.hasError) return this.props.fallback
-    return this.props.children
-  }
-}
-
-function GarmentModel({ modelPath }) {
-  const { scene } = useGLTF(modelPath)
-
-  const normalized = useMemo(() => {
-    const object = scene.clone(true)
-    object.updateMatrixWorld(true)
-
-    const initialBounds = new THREE.Box3().setFromObject(object)
-    const initialSize = initialBounds.getSize(new THREE.Vector3())
-
-    if (modelPath.endsWith('/hoodie.glb')) {
-      // Samakan orientasi kartu preview dengan sumbu kanonis konfigurator.
-      object.rotation.y = -Math.PI / 2
-    } else if (initialSize.z > initialSize.y * 1.35) {
-      // Model Z-up standar: ubah sumbu Z menjadi sumbu tinggi Y.
-      object.rotation.x = -Math.PI / 2
-    }
-
-    object.updateMatrixWorld(true)
-    const bounds = new THREE.Box3().setFromObject(object)
-    const center = bounds.getCenter(new THREE.Vector3())
-    const size = bounds.getSize(new THREE.Vector3())
-    const scale = 1.62 / Math.max(size.x, size.y, size.z, 0.001)
-
-    return {
-      object,
-      scale,
-      position: [-center.x * scale, -center.y * scale, -center.z * scale],
-    }
-  }, [modelPath, scene])
-
+function PreviewPlaceholder({ isHoodie, label, loading }) {
   return (
-    <group position={normalized.position} scale={normalized.scale}>
-      <primitive object={normalized.object} />
-    </group>
-  )
-}
-
-function LoadingGarment() {
-  return (
-    <mesh>
-      <boxGeometry args={[0.65, 0.85, 0.12]} />
-      <meshStandardMaterial color="#d7d7d1" />
-    </mesh>
-  )
-}
-
-function ModelMessage({ children }) {
-  return (
-    <div
-      role="status"
-      style={{
-        position: 'absolute',
-        inset: 0,
-        display: 'grid',
-        placeItems: 'center',
-        padding: 18,
-        color: '#66675f',
-        background: '#e9e9e5',
-        fontSize: 12,
-        textAlign: 'center',
-      }}
-    >
-      {children}
+    <div className="garment-preview-placeholder" role="status" aria-live="polite">
+      <svg
+        className="garment-placeholder-silhouette"
+        viewBox="0 0 180 180"
+        fill="none"
+        aria-hidden="true"
+      >
+        {isHoodie ? (
+          <path
+            d="M66 28C66 20 77 14 90 14C103 14 114 20 114 28L122 42L152 60L140 94L124 85V154H56V85L40 94L28 60L58 42L66 28Z"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+        ) : (
+          <path
+            d="M68 30C73 37 81 40 90 40C99 40 107 37 112 30L152 54L138 86L122 78V154H58V78L42 86L28 54L68 30Z"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+        )}
+      </svg>
+      <span className="garment-placeholder-label">
+        {loading ? `Memuat ${label}...` : label}
+      </span>
     </div>
   )
 }
 
-export default function GarmentModelPreview({ modelPath, fallbackPath }) {
-  const [assetState, setAssetState] = useState({
-    key: '',
-    path: '',
-    status: 'loading',
-  })
-  const selectionKey = `${modelPath || ''}|${fallbackPath || ''}`
+export default function GarmentModelPreview({
+  modelPath,
+  fallbackPath,
+  eager = false,
+  label,
+}) {
+  const containerRef = useRef(null)
+  const [shouldLoad, setShouldLoad] = useState(false)
+  const [isVisible, setIsVisible] = useState(false)
+
+  const isHoodie = String(modelPath || '').toLowerCase().includes('hoodie')
+  const displayLabel = label || (isHoodie ? 'Model Hoodie 3D' : 'Model T-Shirt 3D')
 
   useEffect(() => {
-    let isMounted = true
+    const node = containerRef.current
+    if (!node) return undefined
 
-    const resolveAsset = async () => {
-      const candidates = [...new Set([modelPath, fallbackPath].filter(Boolean))]
-      for (const candidate of candidates) {
-        if (await checkModelAsset(candidate)) {
-          if (isMounted) {
-            setAssetState({
-              key: selectionKey,
-              path: candidate,
-              status: 'ready',
-            })
-          }
-          return
-        }
-      }
+    let idleHandle = null
+    let timeoutHandle = null
+    let cancelled = false
 
-      if (isMounted) {
-        setAssetState({
-          key: selectionKey,
-          path: '',
-          status: 'missing',
-        })
+    const activate = () => {
+      if (!cancelled) setShouldLoad(true)
+    }
+
+    if (eager) {
+      // Defer 3D chunk & GLB download until after initial paint so FCP/LCP stay fast.
+      if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+        idleHandle = window.requestIdleCallback(activate, { timeout: 1200 })
+      } else {
+        timeoutHandle = window.setTimeout(activate, 300)
       }
     }
 
-    resolveAsset()
+    if (typeof IntersectionObserver === 'undefined') {
+      timeoutHandle = window.setTimeout(() => {
+        if (!cancelled) {
+          setIsVisible(true)
+          setShouldLoad(true)
+        }
+      }, eager ? 300 : 0)
+      return () => {
+        cancelled = true
+        if (idleHandle !== null && 'cancelIdleCallback' in window) {
+          window.cancelIdleCallback(idleHandle)
+        }
+        if (timeoutHandle !== null) window.clearTimeout(timeoutHandle)
+      }
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const intersecting = Boolean(entry?.isIntersecting)
+        setIsVisible(intersecting)
+        if (intersecting && !eager) {
+          setShouldLoad(true)
+        }
+      },
+      { rootMargin: eager ? '0px' : '120px 0px' }
+    )
+
+    observer.observe(node)
 
     return () => {
-      isMounted = false
+      cancelled = true
+      observer.disconnect()
+      if (idleHandle !== null && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleHandle)
+      }
+      if (timeoutHandle !== null) window.clearTimeout(timeoutHandle)
     }
-  }, [modelPath, fallbackPath, selectionKey])
+  }, [eager])
 
-  const isCurrentSelection = assetState.key === selectionKey
-  const resolvedPath = isCurrentSelection ? assetState.path : ''
-  const checked =
-    isCurrentSelection &&
-    (assetState.status === 'missing' || assetState.status === 'error')
-
-  const handleModelError = async (error) => {
-    console.error(`Gagal merender model 3D ${resolvedPath}:`, error)
-
-    if (fallbackPath && fallbackPath !== resolvedPath && (await checkModelAsset(fallbackPath))) {
-      setAssetState({
-        key: selectionKey,
-        path: fallbackPath,
-        status: 'ready',
-      })
-      return
-    }
-
-    setAssetState({
-      key: selectionKey,
-      path: '',
-      status: 'error',
-    })
-  }
-
-  const unavailable = (
-    <ModelMessage>
-      Model 3D gagal dimuat. Periksa file GLB dan console browser untuk detailnya.
-    </ModelMessage>
+  const placeholder = (
+    <PreviewPlaceholder isHoodie={isHoodie} label={displayLabel} loading={shouldLoad} />
   )
 
   return (
     <div
+      ref={containerRef}
       className="garment-model-preview"
       style={{
         position: 'absolute',
@@ -194,40 +122,16 @@ export default function GarmentModelPreview({ modelPath, fallbackPath }) {
         background: '#e9e9e5',
       }}
     >
-      {!resolvedPath ? (
-        checked ? (
-          unavailable
-        ) : (
-          <ModelMessage>Memuat model 3D...</ModelMessage>
-        )
+      {shouldLoad ? (
+        <Suspense fallback={placeholder}>
+          <GarmentModelCanvas
+            modelPath={modelPath}
+            fallbackPath={fallbackPath}
+            isVisible={isVisible}
+          />
+        </Suspense>
       ) : (
-        <PreviewErrorBoundary
-          key={resolvedPath}
-          fallback={unavailable}
-          onError={handleModelError}
-        >
-          <Canvas
-            dpr={[1, 1.5]}
-            camera={{ position: [0, 0.08, 2.65], fov: 36 }}
-            gl={{ alpha: true, antialias: true }}
-          >
-            <ambientLight intensity={1.35} />
-            <directionalLight position={[3, 4, 5]} intensity={2.1} />
-            <directionalLight position={[-3, 1, -4]} intensity={0.7} />
-            <Suspense fallback={<LoadingGarment />}>
-              <GarmentModel modelPath={resolvedPath} />
-            </Suspense>
-            <OrbitControls
-              enablePan={false}
-              enableZoom={false}
-              enableRotate
-              autoRotate
-              autoRotateSpeed={1.2}
-              minPolarAngle={Math.PI / 3}
-              maxPolarAngle={(Math.PI * 2) / 3}
-            />
-          </Canvas>
-        </PreviewErrorBoundary>
+        placeholder
       )}
     </div>
   )
